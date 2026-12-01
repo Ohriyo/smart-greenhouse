@@ -7,7 +7,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * EAS project id, printed by `eas init` (docs/setup-push.md step 2). Needed for
  * the Expo push token. Paste it here once; it is not a secret.
  */
-const EAS_PROJECT_ID: string | undefined = undefined;
+const EAS_PROJECT_ID: string | undefined = '3d08b12f-9ad7-43b7-a2c8-62bf4de9bf14';
 
 /**
  * Firebase config for FCM push (docs/setup-push.md step 3). Used only when the
@@ -42,6 +42,8 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => ({
   // Display name on the phone (launcher, notifications). The package id stays the same.
   name: 'ETanim',
   slug: 'smart-greenhouse',
+  // Expo account that owns the EAS project (EAS_PROJECT_ID above).
+  owner: 'ohriyo',
   version: '0.1.0',
   scheme: 'smartgreenhouse',
   platforms: ['android', 'web'],

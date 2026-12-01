@@ -7,7 +7,7 @@
 // (EMQX), server URL and device key (secrets.h is git-ignored).
 //
 // Board package (Tools → Board → Boards Manager): "esp32" by Espressif Systems,
-//   version 4.0.0 (compiled with it on 2026-11-27).
+//   version 2.0.17 (compiled with it on 2026-12-01).
 //
 // Libraries (Sketch → Include Library → Manage Libraries):
 //   DHT sensor library         by Adafruit          1.4.7

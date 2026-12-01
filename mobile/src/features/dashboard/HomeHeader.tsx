@@ -44,7 +44,7 @@ const LINK: Record<ConnectionState, { tone: StatusTone; label: string }> = {
 
 /**
  * "MY GREENHOUSE / Greenhouse 01 · ● LIVE", connection pills, "Stale data" when the
- * newest reading is over 2 min old, "Updated 2 s ago" + refresh.
+ * newest reading is over 2 min old. "Updated 2 s ago" + refresh sit under LIVE.
  */
 export const HomeHeader = memo(function HomeHeader({
   deviceId,
@@ -65,41 +65,43 @@ export const HomeHeader = memo(function HomeHeader({
             {deviceName}
           </Text>
         </View>
-        <LiveIndicator
-          tone={indicator.tone}
-          label={indicator.label}
-          pulse={connection === 'connected'}
-        />
-      </View>
-      <View style={styles.pillsRow}>
-        <View style={styles.pills}>
-          <StatusPill
-            tone={link.tone}
-            label={link.label}
-            variant="outline"
-            icon={link.tone === 'ok' ? 'cloud-done-outline' : 'cloud-offline-outline'}
+        {/* Right column: LIVE on top, "Updated 9 s ago ⟳" under it, so the
+            refresh control shares the title's height instead of a row of its own. */}
+        <View style={styles.side}>
+          <LiveIndicator
+            tone={indicator.tone}
+            label={indicator.label}
+            pulse={connection === 'connected'}
           />
-          {deviceOnline !== undefined ? (
-            <StatusPill
-              tone={deviceOnline ? 'ok' : 'offline'}
-              label={deviceOnline ? 'Device online' : 'Device offline'}
-              variant="outline"
+          <View style={styles.updated}>
+            <UpdatedAgo deviceId={deviceId} prefix="Updated" color="secondary" />
+            <IconButton
+              icon="refresh"
+              onPress={onRefresh}
+              disabled={refreshing}
+              variant="ghost"
+              size="small"
+              accessibilityLabel="Refresh"
+              accessibilityHint="Loads the latest readings from the server"
             />
-          ) : null}
-          <StaleBadge deviceId={deviceId} />
+          </View>
         </View>
-        <View style={styles.updated}>
-          <UpdatedAgo deviceId={deviceId} prefix="Updated" color="secondary" />
-          <IconButton
-            icon="refresh"
-            onPress={onRefresh}
-            disabled={refreshing}
-            variant="ghost"
-            size="small"
-            accessibilityLabel="Refresh"
-            accessibilityHint="Loads the latest readings from the server"
+      </View>
+      <View style={styles.pills}>
+        <StatusPill
+          tone={link.tone}
+          label={link.label}
+          variant="outline"
+          icon={link.tone === 'ok' ? 'cloud-done-outline' : 'cloud-offline-outline'}
+        />
+        {deviceOnline !== undefined ? (
+          <StatusPill
+            tone={deviceOnline ? 'ok' : 'offline'}
+            label={deviceOnline ? 'Device online' : 'Device offline'}
+            variant="outline"
           />
-        </View>
+        ) : null}
+        <StaleBadge deviceId={deviceId} />
       </View>
     </View>
   );
@@ -152,11 +154,13 @@ const styles = StyleSheet.create({
   wrap: { gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   titleText: { flex: 1, gap: 4 },
-  indicator: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 8 },
+  side: { alignItems: 'flex-end' },
+  indicator: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dotWrap: { width: 8, height: 8, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 7, height: 7, borderRadius: 4 },
   ring: { position: 'absolute' },
-  pillsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  pills: { flexDirection: 'row', gap: 6, flexShrink: 1, flexWrap: 'wrap' },
-  updated: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 'auto' },
+  pills: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  // Pull the 32 px ghost button's padding out so the icon lines up with the
+  // right edge (and with the LIVE label above it).
+  updated: { flexDirection: 'row', alignItems: 'center', marginRight: -8, marginBottom: -4 },
 });

@@ -61,11 +61,18 @@ export default function TabLayout() {
           borderTopColor: colors.border,
           borderTopWidth: StyleSheet.hairlineWidth,
           height: 66 + insets.bottom,
-          paddingTop: 8,
+          // Budget: each item already pads 5 px top/bottom around a 28 px icon
+          // slot, so keep the bar padding small or the label gets squeezed and
+          // clipped (seen on web: only 7 px were left for the label).
+          paddingTop: 4,
           paddingBottom: insets.bottom + 6,
         },
-        tabBarItemStyle: { paddingVertical: 2 },
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11, marginTop: 2 },
+        tabBarLabelStyle: {
+          fontFamily: fonts.semibold,
+          fontSize: 11,
+          lineHeight: 14,
+          marginTop: 2,
+        },
         tabBarBadgeStyle: {
           backgroundColor: colors.danger,
           color: colors.onAccent,

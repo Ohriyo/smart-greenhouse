@@ -1,6 +1,6 @@
 # ESP32 firmware
 
-Arduino IDE sketch in `firmware/SmartGreenhouse/`: ESP32 DevKit (30-pin), Arduino-ESP32 core **4.0.0**. It reads the sensors (it keeps reading them without Wi-Fi) and sends a reading every **30 s**, exactly as in [api-contract.md §2 and §4](api-contract.md):
+Arduino IDE sketch in `firmware/SmartGreenhouse/`: ESP32 DevKit (30-pin), Arduino-ESP32 core **2.0.17**. It reads the sensors (it keeps reading them without Wi-Fi) and sends a reading every **30 s**, exactly as in [api-contract.md §2 and §4](api-contract.md):
 
 - over **MQTT** (main): published to `greenhouse/gh-01/telemetry` on the EMQX broker over TLS ([setup-emqx.md](setup-emqx.md)); retained `online`/`offline` (Last Will) on `greenhouse/gh-01/status`; commands from `greenhouse/gh-01/command`;
 - over **HTTPS** (fallback, automatic): `POST SERVER_URL/api/readings` whenever MQTT isn't connected;
@@ -53,7 +53,7 @@ Tested with Arduino IDE 2.3. One-time setup (steps 1–5), then steps 6–8 ever
 
 1. **ESP32 board package URL:** File → Preferences (Ctrl+,) → *Additional boards manager URLs* → paste
    `https://espressif.github.io/arduino-esp32/package_esp32_index.json` → OK.
-2. **Install the core:** Tools → Board → Boards Manager (Ctrl+Shift+B) → search `esp32` → **"esp32 by Espressif Systems"** (not "Arduino ESP32 Boards") → version **4.0.0** → INSTALL. The firmware was compiled with 4.0.0 (2026-11-27). The old 2.0.17 pin was only needed for WiFiManager, which is gone; other versions were not compiled.
+2. **Install the core:** Tools → Board → Boards Manager (Ctrl+Shift+B) → search `esp32` → **"esp32 by Espressif Systems"** (not "Arduino ESP32 Boards") → version **2.0.17** → INSTALL. The firmware was compiled with 2.0.17 (2026-12-01, 76 % of program storage). It also compiled with 4.0.0 (2026-11-27), but 2.0.17 is the project's chosen version; other versions were not compiled.
 3. **Install the libraries:** Tools → Manage Libraries (Ctrl+Shift+I). For each row: search the name, find the right author, pick the version, INSTALL.
 
    | Search | Pick (author) | Version |

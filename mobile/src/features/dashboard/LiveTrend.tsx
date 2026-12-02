@@ -24,7 +24,7 @@ export const LiveTrend = memo(function LiveTrend({ deviceId }: { deviceId: strin
   const [metric, setMetric] = useState<AlertMetric>('airTemp');
   const points = useRecentStore((s) => selectRecent(s, deviceId));
   const live = useIsLive(deviceId);
-  const intervalSec = useLiveStore((s) => s.devices[deviceId]?.telemetryIntervalSec ?? 5);
+  const intervalSec = useLiveStore((s) => s.devices[deviceId]?.telemetryIntervalSec ?? 10);
   // The window slides with the clock even when no data arrives (device offline).
   const now = useNow(15_000);
 

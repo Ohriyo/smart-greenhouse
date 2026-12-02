@@ -120,7 +120,9 @@ export function connectMqtt({ url, username, password }: BrokerOptions): MqttCli
   client.on('close', () => {
     if (downSince === null) {
       downSince = Date.now();
-      log.warn(`connection to ${where} lost; retrying with backoff (HTTPS readings still work)`);
+      log.warn(
+        `connection to ${where} lost; retrying with backoff. Devices on MQTT can't be heard meanwhile (not marked offline); devices on HTTPS still report`,
+      );
     }
   });
 

@@ -99,7 +99,13 @@ const rules = createRulesEngine({
   },
 });
 
-const ingest = createIngest({ realtime, rules, devTools, commands });
+const ingest = createIngest({
+  realtime,
+  rules,
+  devTools,
+  commands,
+  storeIntervalMs: env.READINGS_STORE_INTERVAL_SEC * 1000,
+});
 
 const bridge = mqtt ? createMqttBridge({ ingest, commands, realtime, rules }) : null;
 if (mqtt && bridge) {
@@ -131,11 +137,20 @@ realtime.attach(server, (origin) => isAllowedOrigin(origin, env.CORS_ORIGIN));
 const stopRetention = startRetentionJob(env.READINGS_RETENTION_DAYS);
 const stopSmsSweeper = startSmsSweeper(sms);
 // Devices get a full reporting window after every start (e.g. a Render cold start).
+// Devices on MQTT are only checked while the backend is connected to the broker
+// (the ESP32 can still be connected to it and won't switch to HTTPS).
+let mqttListeningSince: Date | null = !mqtt ? startedAt : mqtt.connected ? new Date() : null;
+mqtt?.on('connect', () => {
+  mqttListeningSince = new Date();
+});
+mqtt?.on('close', () => {
+  mqttListeningSince = null;
+});
 const stopSweeper = startPresenceSweeper({
   realtime,
   rules,
   fallbackSec: env.OFFLINE_AFTER_SEC,
-  listeningSince: () => startedAt,
+  listeningSince: () => ({ https: startedAt, mqtt: mqttListeningSince }),
 });
 
 server.listen(env.PORT, '0.0.0.0', () => {

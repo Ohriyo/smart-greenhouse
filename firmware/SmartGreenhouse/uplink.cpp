@@ -99,7 +99,7 @@ void maintainWifi(uint32_t now) {
 
 // ---------- One reading as JSON (the same body for MQTT and HTTPS, contract §2) ----------
 
-void buildReading(JsonDocument& doc) {
+void buildReading(JsonDocument& doc, uint32_t intervalMs) {
   Snapshot snap = shared::snapshot();
   Settings s = settings::get();
   doc["deviceId"] = s.deviceId;
@@ -115,7 +115,7 @@ void buildReading(JsonDocument& doc) {
   if (snap.soilRawOk) doc["soilRaw"] = snap.soilMv;
   else doc["soilRaw"] = nullptr;
   doc["rssi"] = WiFi.RSSI();
-  doc["intervalSec"] = cfg::READING_INTERVAL_MS / 1000;
+  doc["intervalSec"] = intervalMs / 1000;  // when the next one comes over this link
   doc["uptimeSec"] = static_cast<uint32_t>(esp_timer_get_time() / 1000000);  // no 49-day wrap
   doc["soilDryMv"] = s.soilDryMv;
   doc["soilWetMv"] = s.soilWetMv;
@@ -229,7 +229,7 @@ void maintainMqtt(uint32_t now) {
 bool publishReading() {
   if (!mqtt.connected()) return false;
   JsonDocument doc;
-  buildReading(doc);
+  buildReading(doc, cfg::MQTT_READING_INTERVAL_MS);
   char buf[cfg::MQTT_BUFFER_SIZE - 128];  // room for the topic + MQTT header
   size_t n = serializeJson(doc, buf, sizeof(buf));
   bool ok = n > 0 && n < sizeof(buf) - 1 &&
@@ -274,7 +274,7 @@ void explainFailure(int status, const String& answer) {
 /** Returns true when the backend stored the reading (HTTP 201). */
 bool postReading(uint32_t now) {
   JsonDocument doc;
-  buildReading(doc);
+  buildReading(doc, cfg::HTTPS_READING_INTERVAL_MS);
   String body;
   serializeJson(doc, body);
 
@@ -337,12 +337,12 @@ void pingHealth() {
 void sendReading(uint32_t now) {
   lastReadingAt = now;
   if (publishReading()) {
-    nextReadingAt = now + cfg::READING_INTERVAL_MS;
+    nextReadingAt = now + cfg::MQTT_READING_INTERVAL_MS;
     return;
   }
   // MQTT down (or the publish failed): the same reading over HTTPS.
   bool ok = postReading(now);
-  nextReadingAt = now + (ok ? cfg::READING_INTERVAL_MS : cfg::RETRY_AFTER_FAILURE_MS);
+  nextReadingAt = now + (ok ? cfg::HTTPS_READING_INTERVAL_MS : cfg::RETRY_AFTER_FAILURE_MS);
 }
 
 void updateState() {

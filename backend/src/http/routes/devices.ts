@@ -12,12 +12,12 @@ import {
   type DeviceCommand,
 } from '../../domain/schemas.js';
 import type { CommandRouter } from '../../ingest/commands.js';
+import type { Ingest } from '../../ingest/ingest.js';
 import type { Realtime } from '../../realtime/socket.js';
 import { getDeviceOr404, listDevices, renameDevice } from '../../services/devices.js';
 import { getHeatmap } from '../../services/heatmap.js';
 import { getHistory } from '../../services/history.js';
 import { getRecentReadings } from '../../services/recent.js';
-import { getLatestReading } from '../../services/readings.js';
 import { getThresholds, replaceThresholds } from '../../services/thresholds.js';
 import { ApiError } from '../errors.js';
 
@@ -30,6 +30,7 @@ function deviceIdParam(raw: string | undefined): string {
 export function devicesRouter(
   commands: Pick<CommandRouter, 'deliver'>,
   realtime: Realtime,
+  ingest: Pick<Ingest, 'latestReading'>,
 ): Router {
   const router = Router();
 
@@ -49,10 +50,9 @@ export function devicesRouter(
 
   router.get('/:id/latest', async (req, res) => {
     const device = await getDeviceOr404(deviceIdParam(req.params.id));
-    const reading = await getLatestReading(device.id);
     res.json({
       device: toDeviceDto(device),
-      reading: reading ? toReadingDto(reading) : null,
+      reading: await ingest.latestReading(device.id), // stored or live-only (id null)
     });
   });
 

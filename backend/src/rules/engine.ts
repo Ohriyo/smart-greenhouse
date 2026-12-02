@@ -1,9 +1,10 @@
 import { toAlertDto, type AlertDto } from '../domain/dto.js';
 import { ALERT_METRICS, SeveritySchema, type AlertMetric } from '../domain/schemas.js';
-import type { Device, Reading, Thresholds } from '../generated/prisma/client.js';
+import type { Device, Thresholds } from '../generated/prisma/client.js';
 import { createLogger } from '../lib/logger.js';
 import type { Realtime } from '../realtime/socket.js';
 import { insertAlert, latestMetricAlerts, type NewAlert } from '../services/alerts.js';
+import type { SensorValues } from '../services/readings.js';
 import { getThresholds } from '../services/thresholds.js';
 import type { SmsCandidate } from '../sms/notifier.js';
 import {
@@ -48,7 +49,7 @@ function messageFor(metric: AlertMetric, a: RuleAlert, value: number): string {
 
 export interface RulesEngine {
   /** Check a stored reading against the device's thresholds. */
-  evaluateReading(device: Device, reading: Reading): Promise<void>;
+  evaluateReading(device: Device, reading: SensorValues): Promise<void>;
   /** Called once per online→offline transition. */
   deviceWentOffline(device: Device, reason: string): Promise<void>;
   /** Called once per offline→online transition (not for newly created devices). */

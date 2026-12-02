@@ -126,6 +126,14 @@ const EnvSchema = z.object({
     blankToUndefined,
     z.coerce.number().min(0).max(1440).default(30),
   ),
+  /**
+   * Store at most one reading per device every this many seconds. Every reading still
+   * goes live to the app (Socket.IO, /latest) and through the alert rules. 0 = store all.
+   */
+  READINGS_STORE_INTERVAL_SEC: z.preprocess(
+    blankToUndefined,
+    z.coerce.number().int().min(0).max(3600).default(30),
+  ),
   /** Raw readings older than this are deleted daily (the 30-day history needs 30). */
   READINGS_RETENTION_DAYS: z.preprocess(
     blankToUndefined,

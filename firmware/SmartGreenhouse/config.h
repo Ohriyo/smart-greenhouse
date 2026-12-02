@@ -15,9 +15,11 @@ constexpr uint8_t BH1750_ADDR = 0x23;  // ADDR pin low/floating
 constexpr uint8_t PIN_SOIL = 34;   // capacitive soil sensor AOUT (input-only pin, ADC1)
 constexpr uint8_t PIN_LED = 2;     // on-board blue LED
 
-// ---------- Reading interval: the ONE place to change it ----------
-// The backend marks the greenhouse offline after 3 missed intervals (+2 s).
-constexpr uint32_t READING_INTERVAL_MS = 30000;  // one reading every 30 s (MQTT or HTTPS)
+// ---------- Reading intervals: the ONE place to change them ----------
+// Each reading reports its interval; the backend marks the greenhouse offline after
+// 3 missed intervals (+2 s) and stores one reading per ~30 s however often they come.
+constexpr uint32_t MQTT_READING_INTERVAL_MS = 10000;   // live: every 10 s over MQTT
+constexpr uint32_t HTTPS_READING_INTERVAL_MS = 30000;  // fallback: a full TLS request each, so 30 s
 
 // ---------- MQTT (main transport, contract §4) ----------
 constexpr const char* TOPIC_TELEMETRY = "greenhouse/%s/telemetry";  // %s = device id

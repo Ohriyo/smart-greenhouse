@@ -58,6 +58,10 @@ export async function startTestServer(
     /** Fake broker publish for commands (default: MQTT off). */
     publisher?: CommandPublisher | null;
     lastWillGraceMs?: number;
+    /** Minimum wait after a Last Will (default 0 here; 40 s in production). */
+    lastWillMinWaitMs?: number;
+    /** Store at most one reading per device per this many ms (default 0 = store all). */
+    storeIntervalMs?: number;
   } = {},
 ): Promise<TestServer> {
   const clock = opts.clock ?? Date.now;
@@ -81,13 +85,20 @@ export async function startTestServer(
     onSmsCandidate: (c) => void sms.onCandidate(c),
     clock,
   });
-  const ingest = createIngest({ realtime, rules, devTools, commands });
+  const ingest = createIngest({
+    realtime,
+    rules,
+    devTools,
+    commands,
+    storeIntervalMs: opts.storeIntervalMs ?? 0,
+  });
   const bridge = createMqttBridge({
     ingest,
     commands,
     realtime,
     rules,
     ...(opts.lastWillGraceMs !== undefined ? { lastWillGraceMs: opts.lastWillGraceMs } : {}),
+    lastWillMinWaitMs: opts.lastWillMinWaitMs ?? 0,
   });
   const app = createApp({
     ingest,

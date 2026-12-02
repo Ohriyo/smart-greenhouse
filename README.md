@@ -1,9 +1,9 @@
 # Smart Greenhouse (ETanim)
 
-An ESP32 reads air temperature and humidity (DHT22), light (BH1750) and soil moisture (capacitive v1.2) and publishes a reading every 30 s over **MQTT** to a hosted broker (EMQX Serverless, TLS); if the broker can't be reached it posts the same reading over HTTPS instead. A Node.js backend subscribes to the broker, stores the readings in PostgreSQL, raises alerts, and texts the owner when a value crosses its limit (through textbee: an Android phone sends the SMS from its own SIM). The ETanim app (Android APK and a web version) shows live values, history, alerts and the limits.
+An ESP32 reads air temperature and humidity (DHT22), light (BH1750) and soil moisture (capacitive v1.2) and publishes a reading every 10 s over **MQTT** to a hosted broker (EMQX Serverless, TLS); if the broker can't be reached it posts the same reading over HTTPS instead (every 30 s). A Node.js backend subscribes to the broker, sends every reading live to the app, stores one every 30 s in PostgreSQL, raises alerts, and texts the owner when a value crosses its limit (through textbee: an Android phone sends the SMS from its own SIM). The ETanim app (Android APK and a web version) shows live values, history, alerts and the limits.
 
 ```
-                 MQTT/TLS 8883, every 30 s              MQTT/TLS
+                 MQTT/TLS 8883, every 10 s              MQTT/TLS
  ESP32 (Wi-Fi) ───────────────────► EMQX Serverless ────────────────┐
    │  fallback: HTTPS POST /api/readings                            │
    │  + GET /health every 10 min (keeps Render awake)               │
@@ -54,6 +54,7 @@ An ESP32 reads air temperature and humidity (DHT22), light (BH1750) and soil moi
 | `LOG_LEVEL` | | `info` | `debug` / `info` / `warn` / `error` |
 | `DEFAULT_DEVICE_ID` | | `gh-01` | Device used when a reading has no `deviceId` |
 | `OFFLINE_AFTER_SEC` | | `90` | Offline timeout for a device that never reported its interval |
+| `READINGS_STORE_INTERVAL_SEC` | | `30` | Store at most one reading per device this often; every reading still goes live to the app (`0` = store all) |
 | `READINGS_RETENTION_DAYS` | | `30` | Older raw readings are deleted daily |
 | `PUSH_ENABLED`, `EXPO_ACCESS_TOKEN` | | `true`, none | Push notifications ([docs/setup-push.md](docs/setup-push.md)) |
 | `DEV_TOOLS` | | `false` | Dev-only demo endpoints (simulator scenarios) |
@@ -131,7 +132,7 @@ Order: broker → database → backend → web app → APK → firmware.
 
 1. **Hotspot / Wi-Fi on** (2.4 GHz) and the ESP32 powered. The LED should be **steady** (MQTT); on with a short blink-off every 2 s means it's on the HTTPS fallback (port 8883 blocked? a phone hotspot usually allows it).
 2. **Wake the backend ~2 min before:** open `https://<service>.onrender.com/health` and wait for `"db":"ok"` and `"mqtt":"connected"` (the first request after 15 idle minutes takes about a minute; a powered ESP32 keeps it awake with its `/health` ping every 10 min).
-3. **ESP32 on MQTT:** the app's Home shows "Updated … ago" under 30 s and no "Stale data" badge; Settings → Device shows **Data link · MQTT (EMQX broker)**. Serial console `status` shows `mqtt: … connected; sent` rising. EMQX's deployment is **Running**.
+3. **ESP32 on MQTT:** the app's Home shows "Updated … ago" under 10 s and no "Stale data" badge; Settings → Device shows **Data link · MQTT (EMQX broker)**. Serial console `status` shows `mqtt: … connected; sent` rising. EMQX's deployment is **Running**.
 4. **SMS:** the textbee phone is on, charging, online and has load; `SMS_DRY_RUN=false`; `npm run sms:check` passes (locally, same values). Then send one real test SMS and check it arrives:
    ```powershell
    curl.exe -X POST -H "X-Admin-Key: <ADMIN_API_KEY>" https://<service>.onrender.com/api/alerts/test

@@ -170,6 +170,21 @@ describe('MQTT ingest on PostgreSQL', { skip: dbSkip }, () => {
     assert.equal(await prisma.alert.count({ where: { type: 'offline' } }), 0);
   });
 
+  it('Last Will: the wait is never shorter than the minimum (room for the HTTPS fallback)', async () => {
+    await t.close();
+    t = await startTestServer({
+      publisher: broker.publisher,
+      lastWillGraceMs: 50,
+      lastWillMinWaitMs: 1500,
+    });
+    send('greenhouse/gh-01/telemetry', reading({ intervalSec: 1 }));
+    await t.settle();
+    send('greenhouse/gh-01/status', 'offline');
+    await new Promise((resolve) => setTimeout(resolve, 1200)); // past interval + grace
+    assert.equal((await latest()).device?.online, true, 'still waiting for the minimum');
+    await waitFor(async () => (await latest()).device?.online === false);
+  });
+
   it('retained status messages (replayed on subscribe) never change presence', async () => {
     send('greenhouse/gh-01/telemetry', reading({ intervalSec: 1 }));
     await t.settle();

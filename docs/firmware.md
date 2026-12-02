@@ -1,6 +1,6 @@
 # ESP32 firmware
 
-Arduino IDE sketch in `firmware/SmartGreenhouse/`: ESP32 DevKit (30-pin), Arduino-ESP32 core **2.0.17**. It reads the sensors (it keeps reading them without Wi-Fi) and sends a reading every **30 s**, exactly as in [api-contract.md §2 and §4](api-contract.md):
+Arduino IDE sketch in `firmware/SmartGreenhouse/`: ESP32 DevKit (30-pin), Arduino-ESP32 core **2.0.17**. It reads the sensors (it keeps reading them without Wi-Fi) and sends a reading every **10 s over MQTT** (every **30 s** on the HTTPS fallback), exactly as in [api-contract.md §2 and §4](api-contract.md):
 
 - over **MQTT** (main): published to `greenhouse/gh-01/telemetry` on the EMQX broker over TLS ([setup-emqx.md](setup-emqx.md)); retained `online`/`offline` (Last Will) on `greenhouse/gh-01/status`; commands from `greenhouse/gh-01/command`;
 - over **HTTPS** (fallback, automatic): `POST SERVER_URL/api/readings` whenever MQTT isn't connected;
@@ -17,7 +17,7 @@ All files below are in `firmware/SmartGreenhouse/` and show up as tabs in Arduin
 |---|---|
 | `SmartGreenhouse.ino` | Empty on purpose (Arduino IDE opens this file). Lists the core/library versions and Tools settings |
 | `main.cpp` | `setup()` and `loop()` |
-| `config.h` | Pins, the reading interval (`READING_INTERVAL_MS`, the one place to change it), timeouts, defaults |
+| `config.h` | Pins, the reading intervals (`MQTT_READING_INTERVAL_MS` 10 s, `HTTPS_READING_INTERVAL_MS` 30 s: the one place to change them), timeouts, defaults |
 | `secrets.example.h` | Template for `secrets.h`: Wi-Fi, MQTT broker + login, server URL, device key |
 | `secrets.h` | **Yours, git-ignored.** Copy of the template with your values |
 | `settings.*` | NVS: device id, soil dry/wet mV |
@@ -139,7 +139,7 @@ Without a serial cable, use the app (Control → Moisture calibration). Over MQT
 
 ## What the board sends
 
-- Every **30 s**, one reading (JSON as in the contract: `deviceId`, `temperature`, `humidity`, `soilMoisture`, `lux`, `soilRaw` (mV), `rssi`, `intervalSec` (30), `uptimeSec`, `soilDryMv`, `soilWetMv`, plus `ts` once NTP has synced):
+- One reading every **10 s** over MQTT, every **30 s** over HTTPS (JSON as in the contract: `deviceId`, `temperature`, `humidity`, `soilMoisture`, `lux`, `soilRaw` (mV), `rssi`, `intervalSec` (10 or 30, for the link it went over), `uptimeSec`, `soilDryMv`, `soilWetMv`, plus `ts` once NTP has synced):
   - published on `greenhouse/<id>/telemetry` (QoS 0, PubSubClient's only option for publishing), or
   - if MQTT isn't connected or the publish fails: `POST SERVER_URL/api/readings` with `X-Device-Key`. Never both.
 - On connecting to the broker: retained `online` on `greenhouse/<id>/status`, with the Last Will retained `offline` (the broker publishes it ~30 s after the link dies: 1.5 × the 20 s keep-alive); subscribes to `greenhouse/<id>/command` (QoS 1).

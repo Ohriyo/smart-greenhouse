@@ -54,9 +54,10 @@ export const DeviceSchema = z.object({
 });
 export type Device = z.infer<typeof DeviceSchema>;
 
-/** A stored reading. No soil temperature: the hardware has no such sensor. */
+/** A reading. No soil temperature: the hardware has no such sensor. */
 export const ReadingSchema = z.object({
-  id: z.number().int(),
+  /** null = live-only: shown in the app but not stored (the backend stores one per ~30 s). */
+  id: z.number().int().nullable(),
   deviceId: z.string(),
   ts: isoDate,
   airTemp: nullableNumber,

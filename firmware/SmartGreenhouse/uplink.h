@@ -1,6 +1,7 @@
 #pragma once
 // Wi-Fi, MQTT and the HTTPS fallback, in their own FreeRTOS task (core 0).
-// Every 30 s (cfg::READING_INTERVAL_MS) the latest values go out (contract §2, §4):
+// The latest values go out every 10 s over MQTT, every 30 s over the HTTPS fallback
+// (cfg::MQTT_READING_INTERVAL_MS / HTTPS_READING_INTERVAL_MS; contract §2, §4):
 // - over MQTT (main): greenhouse/{id}/telemetry through the broker (EMQX, TLS 8883).
 //   The broker keeps a retained "online" on greenhouse/{id}/status and publishes the
 //   Last Will "offline" if the ESP32 vanishes. Commands arrive on greenhouse/{id}/command.

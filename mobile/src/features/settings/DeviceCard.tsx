@@ -24,7 +24,7 @@ import { formatRelative, formatUptime, useNow } from '@/utils/time';
 
 import { useRenameDevice } from './useRenameDevice';
 
-/** An uptime report older than this is not trusted (telemetry arrives every ~5 s). */
+/** An uptime report older than this is not trusted (telemetry arrives every ~10 s over MQTT). */
 const UPTIME_FRESH_MS = 60_000;
 
 /** "DEVICE": name, id, online state, and last seen / Wi-Fi signal / uptime from real telemetry. */

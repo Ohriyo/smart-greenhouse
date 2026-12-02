@@ -141,7 +141,7 @@ export function createApp(deps: AppDeps): Express {
   );
   app.use('/api/stats', statsRouter({ defaultDeviceId: config.defaultDeviceId }));
   app.use('/api/thresholds', thresholdsRouter({ defaultDeviceId: config.defaultDeviceId }));
-  app.use('/api/devices', devicesRouter(commands, realtime));
+  app.use('/api/devices', devicesRouter(commands, realtime, ingest));
   app.use('/api/alerts', alertsRouter(sms, config.adminApiKey));
   app.use('/api/sms', smsRouter(sms));
   if (devTools.enabled) app.use('/api/dev', devRouter(devTools));

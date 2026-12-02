@@ -149,21 +149,34 @@ export function offlineAfterMs(device: Device, fallbackSec: number): number {
     : fallbackSec * 1000;
 }
 
+/** Since when the backend could have received readings, per transport. */
+export interface ListeningSince {
+  /** POST /api/readings: the backend's start. */
+  https: Date;
+  /** The broker: since the backend's (re)connection to it; null while disconnected. */
+  mqtt: Date | null;
+}
+
 /**
  * Marks online devices offline when silent for 3 reading intervals (or
- * `fallbackSec` if the interval is unknown). Silence is only counted since
- * `listeningSince` (the backend's start): while the backend was down (or asleep
- * on Render) it could not have received anything. Returns the devices that flipped.
+ * `fallbackSec` if the interval is unknown). Silence is only counted since the
+ * backend could hear the device: since its start (while it was down or asleep on
+ * Render it could not have received anything) and, for a device on MQTT, since
+ * its connection to the broker. While that is down, MQTT devices are not checked:
+ * they keep publishing to the broker and don't switch to HTTPS, so their silence
+ * says nothing. Returns the devices that flipped.
  */
 export async function markStaleDevicesOffline(
   now: Date,
   fallbackSec: number,
-  listeningSince: Date,
+  listeningSince: ListeningSince,
 ): Promise<Device[]> {
   const online = await prisma.device.findMany({ where: { online: true } });
   const flipped: Device[] = [];
   for (const d of online) {
-    const since = Math.max(d.lastSeen?.getTime() ?? 0, listeningSince.getTime());
+    const heardSince = d.transport === 'mqtt' ? listeningSince.mqtt : listeningSince.https;
+    if (!heardSince) continue; // broker connection down: can't tell
+    const since = Math.max(d.lastSeen?.getTime() ?? 0, heardSince.getTime());
     const silentMs = now.getTime() - since;
     if (silentMs <= offlineAfterMs(d, fallbackSec)) continue;
     // Conditional update: skip if a message arrived meanwhile (lastSeen changed).

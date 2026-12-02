@@ -192,6 +192,82 @@ describe('HTTP API on PostgreSQL', { skip: dbSkip }, () => {
     });
   });
 
+  describe('live every reading, stored every 30 s (READINGS_STORE_INTERVAL_SEC)', () => {
+    const LiveResultSchema = z.object({
+      reading: ReadingSchema.extend({ id: z.number().int().nullable() }),
+      commands: z.array(z.unknown()),
+    });
+    const LatestSchema = z.object({
+      reading: ReadingSchema.extend({ id: z.number().int().nullable() }),
+    });
+
+    beforeEach(async () => {
+      await t.close();
+      t = await startTestServer({ storeIntervalMs: 30_000 });
+    });
+
+    it('10 s readings: one stored every 30 s, the others live-only with id null', async () => {
+      const base = Date.now() - 5 * MIN;
+      const ids: (number | null)[] = [];
+      for (let s = 0; s <= 60; s += 10) {
+        const res = await postReading(t.base, reading({ ts: base + s * 1000, intervalSec: 10 }));
+        assert.equal(res.status, 201);
+        ids.push(LiveResultSchema.parse(await res.json()).reading.id);
+      }
+      const stored = ids.map((id) => id !== null);
+      assert.deepEqual(stored, [true, false, false, true, false, false, true]);
+      const rows = await prisma.reading.findMany({ orderBy: { ts: 'asc' } });
+      assert.deepEqual(
+        rows.map((r) => r.ts.getTime() - base),
+        [0, 30_000, 60_000],
+      );
+    });
+
+    it('jitter does not stretch the spacing: 29.6 s after the last stored one is stored', async () => {
+      const base = Date.now() - 5 * MIN;
+      for (const ms of [0, 9_900, 19_800, 29_600]) {
+        await postReading(t.base, reading({ ts: base + ms, intervalSec: 10 }));
+      }
+      assert.equal(await prisma.reading.count(), 2);
+    });
+
+    it('30 s readings (HTTPS fallback) are all stored', async () => {
+      const base = Date.now() - 5 * MIN;
+      for (let s = 0; s <= 90; s += 30) {
+        await postReading(t.base, reading({ ts: base + s * 1000, intervalSec: 30 }));
+      }
+      assert.equal(await prisma.reading.count(), 4);
+    });
+
+    it('/latest returns the newest reading even when it was not stored', async () => {
+      const base = Date.now() - 5 * MIN;
+      await postReading(t.base, reading({ ts: base, intervalSec: 10 }));
+      await postReading(
+        t.base,
+        reading({ ts: base + 10_000, intervalSec: 10, temperature: 31.5 }),
+      );
+      for (const url of ['/api/readings/latest', '/api/devices/gh-01/latest']) {
+        const body = LatestSchema.parse(await (await fetch(`${t.base}${url}`)).json());
+        assert.equal(body.reading.id, null, url);
+        assert.equal(body.reading.airTemp, 31.5, url);
+        assert.equal(body.reading.ts, new Date(base + 10_000).toISOString(), url);
+      }
+    });
+
+    it('a live-only reading still runs the alert rules', async () => {
+      const base = Date.now() - 5 * MIN;
+      await postReading(t.base, reading({ ts: base, intervalSec: 10 }));
+      const res = await postReading(
+        t.base,
+        reading({ ts: base + 10_000, intervalSec: 10, temperature: 41 }),
+      );
+      assert.equal(LiveResultSchema.parse(await res.json()).reading.id, null);
+      await t.settle();
+      const alerts = await prisma.alert.findMany({ where: { metric: 'airTemp' } });
+      assert.equal(alerts.length, 1, 'airTemp 41 °C is above the default 35 °C limit');
+    });
+  });
+
   describe('reading endpoints', () => {
     it('GET /api/readings/latest: nulls before the first reading, then the newest one', async () => {
       const LatestSchema = z.object({

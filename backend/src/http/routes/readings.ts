@@ -1,9 +1,8 @@
 import { Router } from 'express';
-import { toDeviceDto, toReadingDto } from '../../domain/dto.js';
+import { toDeviceDto } from '../../domain/dto.js';
 import { DeviceQuerySchema, ReadingBodySchema, SeriesQuerySchema } from '../../domain/schemas.js';
 import type { Ingest } from '../../ingest/ingest.js';
 import { resolveDevice } from '../../services/devices.js';
-import { getLatestReading } from '../../services/readings.js';
 import { getReadingSeries, getStats } from '../../services/series.js';
 import { requireKey } from '../auth.js';
 
@@ -29,14 +28,14 @@ export function readingsRouter({ ingest, deviceApiKey, defaultDeviceId }: Readin
     res.status(201).json(result);
   });
 
-  // { device, reading }; both null before the first reading ever arrives.
+  // { device, reading }; both null before the first reading ever arrives. The reading
+  // is the newest one, stored or live-only (id null).
   router.get('/latest', async (req, res) => {
     const { deviceId } = DeviceQuerySchema.parse(req.query);
     const device = await resolveDevice(deviceId, defaultDeviceId);
-    const reading = device ? await getLatestReading(device.id) : null;
     res.json({
       device: device ? toDeviceDto(device) : null,
-      reading: reading ? toReadingDto(reading) : null,
+      reading: device ? await ingest.latestReading(device.id) : null,
     });
   });
 

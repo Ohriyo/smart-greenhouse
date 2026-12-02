@@ -62,7 +62,8 @@ export function toAlertSmsDto(row: SmsAlertRow): AlertSmsDto {
 }
 
 export interface ReadingDto {
-  id: number;
+  /** null = a live-only reading: sent to the app but not stored (READINGS_STORE_INTERVAL_SEC). */
+  id: number | null;
   deviceId: string;
   ts: string;
   airTemp: number | null;

@@ -2,7 +2,7 @@
 
 **Single source of truth** for every payload between the ESP32, the backend and the app. Update it whenever the API changes. The mobile Zod schemas mirror this file.
 
-- Contract version: **deploy-3** (2026-11-27): **MQTT is back** as the ESP32's main transport, through a hosted broker (EMQX, TLS): telemetry, retained status with Last Will, commands (§4); `POST /api/readings` stays as its automatic fallback. New fields: Device `transport`, `/health` and `/api/health` `mqtt`, soil-calibration `delivery`. deploy-2 (2026-11-27): SMS through **textbee** (an Android phone's SIM) by default, Semaphore still selectable (`SMS_PROVIDER`, §7); `GET /api/sms/status` → `provider` is `"textbee"` or `"semaphore"`. deploy-1 (2026-11-26): the ESP32 posts readings over HTTPS (§4; MQTT removed), PostgreSQL, CORS, SMS alerts configured in the server environment (§7). Earlier: phase 11 (monitoring only), phase 10 (firmware, soil calibration), phase 8 (push, §6).
+- Contract version: **deploy-4** (2026-12-02): the ESP32 sends every **10 s over MQTT** (30 s on the HTTPS fallback); the backend sends every reading live but **stores one per ~30 s** (`READINGS_STORE_INTERVAL_SEC`), so `Reading.id` is `null` for a live-only reading; `/latest` returns the newest reading, stored or not; the Last Will wait is at least 40 s; devices on MQTT are not marked offline while the backend's broker connection is down. deploy-3 (2026-11-27): **MQTT is back** as the ESP32's main transport, through a hosted broker (EMQX, TLS): telemetry, retained status with Last Will, commands (§4); `POST /api/readings` stays as its automatic fallback. New fields: Device `transport`, `/health` and `/api/health` `mqtt`, soil-calibration `delivery`. deploy-2 (2026-11-27): SMS through **textbee** (an Android phone's SIM) by default, Semaphore still selectable (`SMS_PROVIDER`, §7); `GET /api/sms/status` → `provider` is `"textbee"` or `"semaphore"`. deploy-1 (2026-11-26): the ESP32 posts readings over HTTPS (§4; MQTT removed), PostgreSQL, CORS, SMS alerts configured in the server environment (§7). Earlier: phase 11 (monitoring only), phase 10 (firmware, soil calibration), phase 8 (push, §6).
 - Base URL: production `https://<your-service>.onrender.com`; local `http://localhost:4000` (`PORT` in `backend/.env`). The app reads it from `EXPO_PUBLIC_API_URL` only.
 - All timestamps in REST and Socket.IO are **ISO-8601 UTC strings** (`"2026-11-09T10:15:00.000Z"`).
 - Units: `airTemp` °C · `humidity` %RH · `soilMoisture` % (0 = dry calibration, 100 = wet) · `soilRaw` sensor output in mV (0–4095 accepted) · `lux` lx · `rssi` dBm.
@@ -75,6 +75,8 @@ A missing or wrong key → `401 UNAUTHORIZED`. A route whose key isn't configure
 ```
 
 `airTemp`, `humidity`, `soilMoisture`, `soilRaw`, `lux` and `rssi` are `number | null`. (The device sends the air temperature as `temperature`; it is stored and returned as `airTemp`.)
+
+`id` is `number | null`: **null = a live-only reading**, sent to the app (Socket.IO `telemetry`, `/latest`) and checked by the alert rules, but not stored. The backend stores at most one reading per device every `READINGS_STORE_INTERVAL_SEC` (default **30**; §4 "Storage"), so history, stats, heatmap and `/recent` only ever contain stored readings (`id` a number).
 
 ### Thresholds
 
@@ -228,7 +230,7 @@ The app's connection check: **200** when the database works, **503** when it doe
 
 **A failed sensor is sent as `null`, never as a made-up number.** A value out of range, a wrong type, a missing required field, or both `temperature` and `airTemp` → **400** `VALIDATION_ERROR` naming the field. Bad JSON (e.g. a literal `nan`) → 400 `INVALID_JSON`. A missing or wrong key → **401**.
 
-**201** once the reading is stored:
+**201** once the reading is handled (stored, or live-only with `"id": null`, §1 Reading):
 
 ```json
 {
@@ -241,7 +243,7 @@ The app's connection check: **200** when the database works, **503** when it doe
 
 ### GET /api/readings/latest
 
-The newest reading of the greenhouse (`?deviceId=` optional; default `DEFAULT_DEVICE_ID`, or the first device if that one doesn't exist).
+The newest reading of the greenhouse, stored or live-only (`id` null) (`?deviceId=` optional; default `DEFAULT_DEVICE_ID`, or the first device if that one doesn't exist).
 
 ```json
 { "device": { "id": "gh-01", "name": "gh-01", "online": true, "…": "…" }, "reading": { "id": 1234, "…": "…" } }
@@ -315,7 +317,7 @@ The name is trimmed and must be 1–40 characters without control characters (ne
 
 ### GET /api/devices/:id/latest
 
-200 → the device and its newest reading (`null` if none yet). 404 if the device is unknown.
+200 → the device and its newest reading, stored or live-only (`null` if none yet). 404 if the device is unknown.
 
 ```json
 {
@@ -388,7 +390,7 @@ Hourly averages per **Asia/Manila** calendar day (History "Temperature by hour, 
 
 ### GET /api/devices/:id/recent?minutes=
 
-Raw readings for live charts (sparklines, "Last 30 minutes"), **oldest first**.
+Raw **stored** readings (one per ~30 s) for live charts (sparklines, "Last 30 minutes"), **oldest first**. The app adds the live-only ones it receives over Socket.IO.
 
 | Query | Required | Values |
 |---|---|---|
@@ -627,7 +629,7 @@ Connect to the same base URL, default path `/socket.io`, socket.io-client **v4**
 
 | Event | Payload | When |
 |---|---|---|
-| `telemetry` | `Reading` | Every stored reading |
+| `telemetry` | `Reading` | Every reading, stored or live-only (`id` null) |
 | `device:status` | `Device` | A device goes online or offline, is auto-created, is renamed, switches transport (MQTT ↔ HTTPS), or reports a different soil calibration (acknowledgement). RSSI/uptime updates alone don't emit it |
 | `alert` | `Alert` | Every new alert (§5), with `sms: null` |
 
@@ -644,7 +646,7 @@ After a (re)connect, the app should refetch `GET /api/devices`, `/latest` and th
 
 ## 4. Device ↔ backend (MQTT, HTTPS fallback)
 
-The ESP32 sends one reading every **30 s** (`intervalSec: 30`). The app never talks to the ESP32 or the broker: only to the backend (REST + Socket.IO).
+The ESP32 sends one reading every **10 s over MQTT** (`intervalSec: 10`) and every **30 s on the HTTPS fallback** (`intervalSec: 30`: each one is a full TLS request). The app never talks to the ESP32 or the broker: only to the backend (REST + Socket.IO).
 
 ```
 ESP32 ──MQTT/TLS 8883──► EMQX (broker) ──MQTT/TLS──► backend   (main path)
@@ -691,8 +693,8 @@ The backend subscribes to `greenhouse/+/telemetry` and `greenhouse/+/status`. Te
 ### Online / offline
 
 A device is **online** from its first reading (either transport). It becomes **offline** when:
-- no reading arrives for **3 intervals + 2 s** (`3 × intervalSec + 2`, 92 s at 30 s; `OFFLINE_AFTER_SEC`, default 90 s, if it never sent `intervalSec`). The backend checks every 2 s. Silence is counted only since the backend started: after a restart (e.g. a Render cold start), devices get a full window before being marked offline; or
-- its **Last Will** (`offline` on its status topic, live) arrives and no reading follows within **one interval + 10 s** (40 s at 30 s). The grace lets the ESP32 switch to HTTPS without an offline/online pair. The broker sends the Last Will about 1.5 × the keep-alive (20 s) after the connection silently dies, or at once when the socket closes.
+- no reading arrives for **3 intervals + 2 s** (`3 × intervalSec + 2`: 32 s on MQTT at 10 s, 92 s on HTTPS at 30 s; `OFFLINE_AFTER_SEC`, default 90 s, if it never sent `intervalSec`). The backend checks every 2 s. Silence is counted only since the backend started: after a restart (e.g. a Render cold start), devices get a full window before being marked offline. A device whose latest reading came over **MQTT** is also not checked while the **backend's own broker connection is down** (the ESP32 may still be connected to the broker, publishing readings nobody receives, and doesn't switch to HTTPS): after the backend reconnects, it gets a full window counted from the reconnection. Devices on HTTPS are checked as usual; or
+- its **Last Will** (`offline` on its status topic, live) arrives and no reading follows within **one interval + 10 s, but at least 40 s**. The grace lets the ESP32 switch to HTTPS without an offline/online pair (its first fallback reading can take ~25 s: an MQTT retry, then a TLS handshake). The broker sends the Last Will about 1.5 × the keep-alive (20 s) after the connection silently dies, or at once when the socket closes.
 
 **Retained** status messages (replayed by the broker on every subscribe, possibly days old) never change presence and never create a device. A live `online` only cancels a pending Last Will.
 
@@ -701,6 +703,10 @@ Each online→offline transition emits `device:status` and creates **one** `offl
 ### Auto-registration
 
 The first valid reading for an unknown `deviceId` creates the device (name = id) with default thresholds.
+
+### Storage
+
+Every reading goes live (Socket.IO `telemetry`, `/latest`) and through the alert rules, SMS and push. Only one per device every `READINGS_STORE_INTERVAL_SEC` (default **30**; `0` = store every reading) is written to the database: a reading is stored when it is at least that long after the last stored one, minus half the device's interval as slack for timing jitter (10 s readings: stored every ~30 s; 30 s readings: every one). The first reading after a backend start is always stored. Live-only readings have `"id": null`.
 
 ### Data retention
 
@@ -714,7 +720,7 @@ Raw readings older than `READINGS_RETENTION_DAYS` (default **30**, matching the 
 
 ## 5. Alert rules
 
-The backend checks every stored reading against the device's thresholds for `airTemp`, `humidity`, `soilMoisture` and `lux`. A `null` value (sensor failure) is skipped.
+The backend checks every reading (stored or live-only) against the device's thresholds for `airTemp`, `humidity`, `soilMoisture` and `lux`. A `null` value (sensor failure) is skipped.
 
 **Breach.** `value > max` gives `above_max`, and `value < min` gives `below_min`. A `null` limit is never checked.
 

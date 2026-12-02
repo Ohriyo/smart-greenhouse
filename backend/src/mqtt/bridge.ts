@@ -14,6 +14,12 @@ const log = createLogger('mqtt');
 const MAX_PAYLOAD_BYTES = 16 * 1024;
 /** After a Last Will, wait one reading interval plus this before calling the device offline. */
 export const LAST_WILL_GRACE_MS = 10_000;
+/**
+ * The wait after a Last Will is never shorter than this, whatever the interval: the
+ * ESP32 sends every 10 s over MQTT but its first HTTPS fallback reading can take
+ * ~25 s (an MQTT retry blocks up to 10 s, then a TLS handshake).
+ */
+export const LAST_WILL_MIN_WAIT_MS = 40_000;
 const FALLBACK_INTERVAL_SEC = 30;
 
 export interface MqttBridge {
@@ -30,6 +36,8 @@ interface BridgeDeps {
   rules: RulesEngine;
   /** Injected in tests (default LAST_WILL_GRACE_MS). */
   lastWillGraceMs?: number;
+  /** Injected in tests (default LAST_WILL_MIN_WAIT_MS). */
+  lastWillMinWaitMs?: number;
 }
 
 function parseJson(text: string): unknown {
@@ -45,8 +53,8 @@ function parseJson(text: string): unknown {
  * - telemetry: validated with the HTTP body schema, stored, then any commands that
  *   were queued for the device are published to it.
  * - status "offline" (the device's Last Will, sent by the broker when its connection
- *   dies): if no reading arrives within one interval (+10 s), over MQTT or the HTTPS
- *   fallback, the device is marked offline at once instead of after 3 missed intervals.
+ *   dies): if no reading arrives within one interval + 10 s (at least 40 s), over
+ *   MQTT or the HTTPS fallback, the device is marked offline at once instead of after 3 missed intervals.
  *   The grace avoids an offline/online pair when the ESP32 just switched to HTTPS.
  * - retained status (replayed on every subscribe, maybe days old) is ignored: the
  *   presence sweeper decides from the readings themselves.
@@ -54,6 +62,7 @@ function parseJson(text: string): unknown {
 export function createMqttBridge(deps: BridgeDeps): MqttBridge {
   const { ingest, commands, realtime, rules } = deps;
   const graceMs = deps.lastWillGraceMs ?? LAST_WILL_GRACE_MS;
+  const minWaitMs = deps.lastWillMinWaitMs ?? LAST_WILL_MIN_WAIT_MS;
   const willTimers = new Map<string, NodeJS.Timeout>();
 
   function cancelWill(deviceId: string): void {
@@ -99,7 +108,7 @@ export function createMqttBridge(deps: BridgeDeps): MqttBridge {
           log.error(`${deviceId}: Last Will handling failed`, err);
         });
       },
-      intervalSec * 1000 + graceMs,
+      Math.max(intervalSec * 1000 + graceMs, minWaitMs),
     );
     timer.unref();
     willTimers.set(deviceId, timer);

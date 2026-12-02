@@ -8,7 +8,7 @@ ESP32 ──MQTT over TLS (8883)──► EMQX Serverless ──MQTT over TLS─
   └────────── HTTPS GET /health every 10 min (keeps Render awake) ───►┘
 ```
 
-**Free tier** (EMQX's pricing page, Nov 2026): 1 million session minutes and 1 GB of traffic per month, with the spend limit left at **0**. This project uses about 90 000 session minutes (ESP32 + backend connected all month) and roughly 100–150 MB (one ~400-byte reading every 30 s, in and out, plus keep-alives). A simulator running all day adds about as much again.
+**Free tier** (EMQX's pricing page, Nov 2026): 1 million session minutes and 1 GB of traffic per month, with the spend limit left at **0**. This project uses about 90 000 session minutes (ESP32 + backend connected all month) and roughly 300–450 MB (one ~400-byte reading every 10 s, in and out, plus keep-alives). A simulator running all day at `--interval 10` adds about as much again, which gets close to the 1 GB: stop it when you don't need it.
 
 > **Know about these:** if the quota runs out, EMQX **stops** the deployment until next month (restart it by hand in the console). A deployment with **no clients for 30 days** is stopped too, and deleted 30 days after that. Readings keep flowing over HTTPS while the broker is stopped, so you won't lose data, but the app then shows "HTTPS (MQTT fallback)".
 
@@ -97,7 +97,7 @@ The blue LED is **steady on** over MQTT, and on with a short blink-off every 2 s
 1. EMQX console → **Monitor/Clients** (name varies by console version): two clients, `gh-01-…` and `greenhouse-backend-…`.
 2. The app → **Settings → Device** shows **Data link · MQTT (EMQX broker)**.
 3. App → **Control → Soil calibration → Dry**: confirmed within a few seconds (the command travels over MQTT; the response of `POST /api/devices/gh-01/soil-calibration` says `"delivery":"mqtt"`).
-4. **Last Will**: unplug the ESP32. After about 70 s the app shows it offline: the broker publishes `offline` on `greenhouse/gh-01/status` ~30 s after the link dies (1.5 × the 20 s keep-alive), and the backend waits one more reading interval + 10 s in case an HTTPS fallback reading follows. (Without the Last Will it would take 92 s: 3 missed readings.)
+4. **Offline + Last Will**: unplug the ESP32. After about 32 s the app shows it offline (3 missed 10 s readings + 2 s). The broker also publishes the Last Will `offline` on `greenhouse/gh-01/status` ~30 s after the link dies (1.5 × the 20 s keep-alive); the backend then waits at least 40 s for an HTTPS fallback reading before acting on it, so here the missed readings get there first. The backend log shows `disconnected from the broker` when the Last Will arrives.
 5. **Fallback**: in `secrets.h` set a wrong `MQTT_PASSWORD`, flash: readings keep arriving; Settings shows **HTTPS (MQTT fallback)**; the serial log says `login refused`. Put it back.
 
 Without hardware, the simulator does the same over EMQX (from `backend/`, with the three `MQTT_*` lines in `backend/.env`):

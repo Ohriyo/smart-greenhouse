@@ -2,7 +2,7 @@ import { toDeviceDto } from '../domain/dto.js';
 import { createLogger } from '../lib/logger.js';
 import type { Realtime } from '../realtime/socket.js';
 import type { RulesEngine } from '../rules/engine.js';
-import { markStaleDevicesOffline, offlineAfterMs } from './devices.js';
+import { markStaleDevicesOffline, offlineAfterMs, type ListeningSince } from './devices.js';
 
 const log = createLogger('presence');
 const SWEEP_INTERVAL_MS = 2_000;
@@ -12,11 +12,11 @@ interface SweeperDeps {
   rules: RulesEngine;
   fallbackSec: number;
   /**
-   * Since when the backend could have received readings (its start time): after
-   * a restart (e.g. a Render cold start) devices get a full window to report
-   * before they are marked offline. null pauses the sweep.
+   * Since when the backend could have received readings, per transport: after a
+   * restart (e.g. a Render cold start) or a broker reconnection, devices get a full
+   * window to report before they are marked offline.
    */
-  listeningSince: () => Date | null;
+  listeningSince: () => ListeningSince;
 }
 
 /**
@@ -28,9 +28,7 @@ export function startPresenceSweeper(deps: SweeperDeps): () => void {
   let running = false;
 
   const sweep = async () => {
-    const since = listeningSince();
-    if (!since) return; // paused
-    const stale = await markStaleDevicesOffline(new Date(), fallbackSec, since);
+    const stale = await markStaleDevicesOffline(new Date(), fallbackSec, listeningSince());
     for (const device of stale) {
       const silentSec = Math.round(offlineAfterMs(device, fallbackSec) / 1000);
       const reason = device.telemetryIntervalSec

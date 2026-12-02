@@ -29,7 +29,6 @@ export function thresholdsRouter({ defaultDeviceId }: { defaultDeviceId: string 
     res.json(toThresholdsDto(await getThresholds(await deviceIdFor(req.query))));
   });
 
-  // Full replacement: send every field (null = no limit).
   router.put('/', async (req, res) => {
     const deviceId = await deviceIdFor(req.query);
     const body = ThresholdsBodySchema.parse(req.body);

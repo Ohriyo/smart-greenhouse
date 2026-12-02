@@ -39,7 +39,6 @@ export function devicesRouter(
     res.json(devices.map(toDeviceDto));
   });
 
-  // Rename (the app's Settings → Device). Other connected apps get device:status.
   router.patch('/:id', async (req, res) => {
     const device = await getDeviceOr404(deviceIdParam(req.params.id));
     const { name } = DeviceRenameBodySchema.parse(req.body);
@@ -52,7 +51,7 @@ export function devicesRouter(
     const device = await getDeviceOr404(deviceIdParam(req.params.id));
     res.json({
       device: toDeviceDto(device),
-      reading: await ingest.latestReading(device.id), // stored or live-only (id null)
+      reading: await ingest.latestReading(device.id),
     });
   });
 
@@ -62,14 +61,12 @@ export function devicesRouter(
     res.json(await getHistory(device.id, query.metric, query.range));
   });
 
-  // Hourly averages per Manila day (History "Temperature by hour").
   router.get('/:id/heatmap', async (req, res) => {
     const device = await getDeviceOr404(deviceIdParam(req.params.id));
     const { metric, days } = HeatmapQuerySchema.parse(req.query);
     res.json(await getHeatmap(device.id, metric, days));
   });
 
-  // Raw readings for live charts (sparklines, "last 30 minutes"), oldest first.
   router.get('/:id/recent', async (req, res) => {
     const device = await getDeviceOr404(deviceIdParam(req.params.id));
     const { minutes } = RecentQuerySchema.parse(req.query);
@@ -93,16 +90,10 @@ export function devicesRouter(
   router.put('/:id/thresholds', async (req, res) => {
     const device = await getDeviceOr404(deviceIdParam(req.params.id));
     const body = ThresholdsBodySchema.parse(req.body);
-    // Alert limits are checked by the backend only: nothing is sent to the device.
     const saved = await replaceThresholds(device.id, body);
     res.json({ thresholds: toThresholdsDto(saved) });
   });
 
-  // The device stores its *current* soil reading as 0 % (dry: sensor in air) or
-  // 100 % (wet: sensor in water). The command is published over MQTT at once when the
-  // device is on MQTT, otherwise it goes out in the response to its next HTTPS reading;
-  // the new soilDryMv/soilWetMv in a later reading acknowledge it.
-  // `status` stays "queued" (not yet applied); `delivery` says which way it went.
   router.post('/:id/soil-calibration', async (req, res) => {
     const device = await getDeviceOr404(deviceIdParam(req.params.id));
     const { point } = SoilCalibrationBodySchema.parse(req.body);

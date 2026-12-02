@@ -34,7 +34,6 @@ describe('threshold rule (airTemp, max 35, deadband 0.5, critical +3)', () => {
   });
 
   it('suppresses a re-breach within the cooldown, and its recovery', () => {
-    // breach (t0), recover (t1), breach again (t2), recover (t3): only the first pair alerts
     assert.deepEqual(run([36, 30, 36, 30], 15, 35).alerts, ['above_max:warning', 'recovered:info']);
   });
 

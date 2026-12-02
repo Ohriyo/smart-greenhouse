@@ -126,7 +126,6 @@ export function createSmsNotifier(deps: Deps): SmsNotifier {
   const clock = deps.clock ?? Date.now;
   const masked = recipients.map(maskPhone);
 
-  // One task at a time: the cooldown and pairing checks can't race each other.
   let tail: Promise<unknown> = Promise.resolve();
   function serial<T>(task: () => Promise<T>): Promise<T> {
     const result = tail.then(task, task);
@@ -182,7 +181,6 @@ export function createSmsNotifier(deps: Deps): SmsNotifier {
     try {
       result = await provider.send(recipients, message);
     } catch (err) {
-      // Providers shouldn't throw; if one does, it is still just a failed attempt.
       result = { ok: false, providerResponse: err instanceof Error ? err.message : String(err) };
     }
     if (result.ok) log.info(`SMS sent (${draft.kind}) to ${masked.length} recipient(s)`);
@@ -201,8 +199,8 @@ export function createSmsNotifier(deps: Deps): SmsNotifier {
         sensor: c.metric,
         conditions: ['HIGH', 'LOW', 'NORMAL'],
       });
-      if (!last || last.condition === 'NORMAL') return; // nothing was announced
-      if (now - last.createdAt.getTime() > CLOSING_MAX_AGE_MS) return; // stale
+      if (!last || last.condition === 'NORMAL') return;
+      if (now - last.createdAt.getTime() > CLOSING_MAX_AGE_MS) return;
       await deliver(
         { ...base, kind: 'recovery', condition: 'NORMAL', threshold: null },
         recoveryMessage({ metric: c.metric, value: c.value, at: now }),
@@ -257,7 +255,6 @@ export function createSmsNotifier(deps: Deps): SmsNotifier {
       if (!d.online && d.lastSeen) {
         const silentMs = now - d.lastSeen.getTime();
         if (silentMs < offlineAfterMs || silentMs > OFFLINE_MAX_AGE_MS) continue;
-        // Already announced (or just tried) during this outage?
         const last = await store.lastAttempt(q);
         if (retryTooSoon(last, 'OFFLINE', d.lastSeen.getTime(), now)) continue;
         await deliver(
@@ -277,7 +274,6 @@ export function createSmsNotifier(deps: Deps): SmsNotifier {
           }),
         );
       } else if (d.online) {
-        // Back online after an announced outage → one closing SMS.
         const announced = await store.lastDelivered(q);
         if (announced?.condition !== 'OFFLINE') continue;
         const announcedAt = announced.createdAt.getTime();

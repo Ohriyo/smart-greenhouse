@@ -36,14 +36,12 @@ function toSettingsDto(s: NotificationSettings) {
 export function notificationsRouter(push: PushSender): Router {
   const router = Router();
 
-  // Called by the app on every start and whenever its token changes. Idempotent.
   router.post('/push-tokens', async (req, res) => {
     const body = PushTokenBodySchema.parse(req.body);
     const { pushToken, created } = await upsertPushToken(body.token, body.platform);
     res.status(created ? 201 : 200).json(toPushTokenDto(pushToken));
   });
 
-  // The token contains "[" and "]": the app sends it URL-encoded.
   router.delete('/push-tokens/:token', async (req, res) => {
     const token = ExpoPushTokenSchema.parse(req.params.token);
     await deletePushToken(token);
@@ -59,9 +57,7 @@ export function notificationsRouter(push: PushSender): Router {
     res.json(toSettingsDto(await updateNotificationSettings(body)));
   });
 
-  // Setup check: sends a test push to every registered phone, ignoring preferences.
   router.post('/notifications/test', async (req, res) => {
-    // The body is optional (older apps send none). { preset: "demo" } = the prototype's sample alert.
     const { preset } = PushTestBodySchema.parse(req.body ?? {});
     res.json(await push.sendTest(preset));
   });

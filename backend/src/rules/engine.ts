@@ -78,8 +78,8 @@ export function createRulesEngine(opts: {
     const saved = await insertAlert(alert);
     log.info(`[${saved.severity}] ${saved.deviceId}: ${saved.message}`);
     const dto = toAlertDto(saved);
-    realtime.emitAlert(dto); // app open: live list + toast
-    onAlert?.(dto); // app closed: push notification (in the background, never blocks ingest)
+    realtime.emitAlert(dto);
+    onAlert?.(dto);
     return dto;
   }
 
@@ -115,7 +115,7 @@ export function createRulesEngine(opts: {
       const now = clock();
       for (const metric of ALERT_METRICS) {
         const value = reading[metric];
-        if (value === null) continue; // sensor failure: keep the current state
+        if (value === null) continue;
         const [min, max] = LIMITS[metric](thresholds);
         const state = await loadState(device.id, metric);
         const result = evaluateMetric(metric, value, min, max, state, now, cooldownMs);
@@ -128,7 +128,6 @@ export function createRulesEngine(opts: {
             severity: result.alert.severity,
             metric,
             value,
-            // Only breach alerts carry the limit that was crossed.
             limit: result.alert.type === 'recovered' ? null : result.alert.limit,
             message: messageFor(metric, result.alert, value),
           });
@@ -136,7 +135,6 @@ export function createRulesEngine(opts: {
         if (!onSmsCandidate) continue;
         for (const t of transitions(state, result.next)) {
           const breach = t.kind !== 'recovered';
-          // Link the SMS to the in-app alert of this same change, if one was created.
           const linked =
             alert && (breach ? alert.type === t.direction : alert.type === 'recovered')
               ? alert.id

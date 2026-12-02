@@ -117,10 +117,9 @@ export function evaluateMetric(
   const breach = classify(metric, value, min, max);
   const episode = state.episode;
 
-  // Ongoing episode, value not breaching in the same direction: maybe recovered.
   if (episode && breach?.direction !== episode.direction) {
     const recovered = breach !== null || isRecovered(metric, episode.direction, value, min, max);
-    if (!recovered) return { alert: null, next: state }; // inside, but within the deadband
+    if (!recovered) return { alert: null, next: state };
     const ended: MetricState = { ...state, episode: null };
     if (breach === null) {
       return {
@@ -131,19 +130,16 @@ export function evaluateMetric(
         next: ended,
       };
     }
-    // Jumped straight to the opposite limit: treat as a new episode below.
     return evaluateMetric(metric, value, min, max, ended, nowMs, cooldownMs);
   }
 
   if (!breach) return { alert: null, next: state };
 
-  // Announced episode: alert again only if severity rises.
   if (episode?.announcedSeverity) {
     if (!higher(breach.severity, episode.announcedSeverity)) return { alert: null, next: state };
     return announce(state, breach, nowMs);
   }
 
-  // New or silent episode: respect the cooldown unless severity rises.
   const cooledDown =
     state.lastBreachAlertAt === null || nowMs - state.lastBreachAlertAt >= cooldownMs;
   if (cooledDown || higher(breach.severity, state.lastBreachAlertSeverity)) {

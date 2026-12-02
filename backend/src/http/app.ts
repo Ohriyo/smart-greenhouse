@@ -71,7 +71,6 @@ async function databaseStatus(): Promise<'ok' | 'error'> {
  */
 const requestLog: RequestHandler = (req, res, next) => {
   const started = performance.now();
-  // Read now: inside a mounted router (e.g. /api/readings) req.path loses its prefix.
   const { method, path } = req;
   res.on('finish', () => {
     const fields = {
@@ -95,18 +94,13 @@ export function createApp(deps: AppDeps): Express {
   const { ingest, commands, mqttState, push, sms, devTools, realtime, config } = deps;
   const app = express();
   app.disable('x-powered-by');
-  // Render (and Vercel's proxy, for the web app) sit in front: trust one proxy hop.
   app.set('trust proxy', 1);
   app.use(requestLog);
-  // Before the body parser, so preflight requests are answered right away.
   app.use(corsMiddleware(config.corsOrigins));
   app.use(express.json({ limit: '16kb' }));
 
   const uptimeSec = () => Math.round((Date.now() - startedAt) / 1000);
 
-  // Render's health check and the ESP32's keep-awake ping: always 200 while the
-  // process runs (a database outage must not make Render restart the service in a
-  // loop); `db` and `mqtt` report the database and the broker connection.
   app.get('/health', async (_req, res) => {
     const db = await databaseStatus();
     res.json({
@@ -118,7 +112,6 @@ export function createApp(deps: AppDeps): Express {
     });
   });
 
-  // The app's connection check: 503 when the database fails.
   app.get('/api/health', async (_req, res) => {
     const db = await databaseStatus();
     res.status(db === 'ok' ? 200 : 503).json({

@@ -55,7 +55,7 @@ export async function checkSemaphoreAccount(opts: Options): Promise<SemaphoreChe
       try {
         body = JSON.parse(raw) as unknown;
       } catch {
-        /* not JSON: handled by the callers */
+        body = null;
       }
       return { status: res.status, body, raw };
     } finally {
@@ -63,7 +63,6 @@ export async function checkSemaphoreAccount(opts: Options): Promise<SemaphoreChe
     }
   }
 
-  // 1. Account: proves the key works and shows the credit.
   let credit: number | null = null;
   try {
     const res = await get('/account');
@@ -109,7 +108,6 @@ export async function checkSemaphoreAccount(opts: Options): Promise<SemaphoreChe
     return { ok: false, lines, credit };
   }
 
-  // 2. Sender names: Semaphore sends from a registered sender name.
   try {
     const res = await get('/account/sendernames');
     const parsed = SenderNamesSchema.safeParse(res.body);

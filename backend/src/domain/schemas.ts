@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { SimScenarioNameSchema } from '../dev/scenarios.js';
 
-// ---------- Shared enums ----------
-
 /** Metrics that GET /history can return. */
 export const HISTORY_METRICS = [
   'airTemp',
@@ -29,8 +27,6 @@ export type SeriesRange = z.infer<typeof SeriesRangeSchema>;
 export const DeviceIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9_-]{1,64}$/, 'deviceId must be 1-64 chars of A-Z a-z 0-9 _ -');
-
-// ---------- POST /api/readings (device -> backend) ----------
 
 /** A required sensor value: a number in range, or null when the sensor read failed. */
 const sensor = (name: string, unit: string, min: number, max: number) =>
@@ -106,8 +102,6 @@ export const ReadingBodySchema = z
   }));
 export type ReadingBody = z.infer<typeof ReadingBodySchema>;
 
-// ---------- Commands (backend -> device, in the POST /api/readings response) ----------
-
 const commandBase = { id: z.string().min(1), issuedAt: z.string() };
 
 /**
@@ -140,14 +134,11 @@ export const DeviceRenameBodySchema = z.strictObject({
     .trim()
     .min(1, 'Enter a name')
     .max(40, 'Use at most 40 characters')
-    // No control characters (newlines, tabs, ...): the name is shown in titles and push messages.
     .refine((n) => !hasControlChar(n), 'Use letters, numbers and punctuation only'),
 });
 
 /** POST /api/devices/:id/soil-calibration */
 export const SoilCalibrationBodySchema = z.strictObject({ point: z.enum(['dry', 'wet']) });
-
-// ---------- Alerts ----------
 
 export const ALERT_TYPES = ['above_max', 'below_min', 'recovered', 'offline', 'online'] as const;
 export const AlertTypeSchema = z.enum(ALERT_TYPES);
@@ -161,8 +152,6 @@ export type Severity = z.infer<typeof SeveritySchema>;
 export const ALERT_METRICS = ['airTemp', 'humidity', 'soilMoisture', 'lux'] as const;
 export const AlertMetricSchema = z.enum(ALERT_METRICS);
 export type AlertMetric = z.infer<typeof AlertMetricSchema>;
-
-// ---------- REST request bodies / queries ----------
 
 export const HistoryQuerySchema = z.object({
   metric: HistoryMetricSchema,
@@ -208,8 +197,6 @@ export const AlertsQuerySchema = z.object({
 
 /** POST /api/alerts/read-all — optional body. */
 export const ReadAllBodySchema = z.strictObject({ deviceId: DeviceIdSchema.optional() });
-
-// ---------- Push notifications ----------
 
 /** "ExponentPushToken[...]" (or the older "ExpoPushToken[...]"), as returned by expo-notifications. */
 export const ExpoPushTokenSchema = z

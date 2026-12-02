@@ -39,7 +39,6 @@ function toJsonLine(record: Record<string, unknown>): string {
       typeof value === 'bigint' ? value.toString() : value,
     );
   } catch {
-    // Circular data: keep the line, drop the extra.
     return JSON.stringify({ ...record, data: '[unserializable]' });
   }
 }

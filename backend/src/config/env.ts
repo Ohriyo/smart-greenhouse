@@ -5,8 +5,6 @@ import { DeviceIdSchema } from '../domain/schemas.js';
 import { parsePhoneList } from '../sms/phone.js';
 import { SMS_PROVIDERS } from '../sms/provider.js';
 
-// backend/.env (local development). Variables that are already set (Render's
-// environment, the test runner) win: loadEnvFile never overrides them.
 const envFile = fileURLToPath(new URL('../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
@@ -232,7 +230,6 @@ const parsed = EnvSchema.superRefine((e, ctx) => {
       message: 'is required in production (protects POST /api/alerts/test)',
     });
   }
-  // The .env.example placeholders must never protect a real deployment.
   if (e.NODE_ENV === 'production') {
     for (const key of ['DEVICE_API_KEY', 'ADMIN_API_KEY'] as const) {
       if (e[key]?.startsWith('change-me')) {
@@ -247,7 +244,6 @@ const parsed = EnvSchema.superRefine((e, ctx) => {
 }).safeParse(process.env);
 
 if (!parsed.success) {
-  // Never print the values themselves: they may be secrets.
   console.error(`Invalid environment configuration:\n${z.prettifyError(parsed.error)}`);
   process.exit(1);
 }

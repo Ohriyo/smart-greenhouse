@@ -9,8 +9,6 @@ import {
   type Severity,
 } from './schemas.js';
 
-// JSON shapes sent over REST and Socket.IO. Keep in sync with docs/api-contract.md.
-
 export interface DeviceDto {
   id: string;
   name: string;

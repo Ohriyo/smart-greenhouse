@@ -100,7 +100,7 @@ export function createMqttBridge(deps: BridgeDeps): MqttBridge {
         willTimers.delete(deviceId);
         void (async () => {
           const flipped = await markOfflineIfSilentSince(deviceId, at);
-          if (!flipped) return; // a reading arrived (e.g. over HTTPS): still online
+          if (!flipped) return;
           log.info(`${deviceId} is offline (MQTT Last Will, no reading since)`);
           realtime.emitDeviceStatus(toDeviceDto(flipped));
           await rules.deviceWentOffline(flipped, 'its MQTT connection was lost');
@@ -116,14 +116,14 @@ export function createMqttBridge(deps: BridgeDeps): MqttBridge {
 
   function handleStatus(deviceId: string, text: string, retained: boolean, at: Date) {
     const status = text.trim();
-    if (retained || status === '') return Promise.resolve(); // old or cleared: see above
+    if (retained || status === '') return Promise.resolve();
     if (status === 'online') {
       cancelWill(deviceId);
       log.info(`${deviceId} connected to the broker`);
       return Promise.resolve();
     }
     if (status === 'offline') {
-      commands.linkLost(deviceId); // queue commands until it is heard again
+      commands.linkLost(deviceId);
       log.info(`${deviceId} disconnected from the broker (Last Will or clean exit)`);
       return handleLastWill(deviceId, at);
     }

@@ -1,13 +1,3 @@
-// Dev-only: fills a device's history with realistic past readings so the
-// 7-day and 30-day charts have data.
-//
-//   npm run seed:history                       30 days for gh-01, every 5 min
-//   npm run seed:history -- --days 7 --interval 10
-//   npm run seed:history -- --device gh-02 --seed 42
-//
-// Readings are only inserted BEFORE the device's oldest existing reading, so
-// real/simulated data is never overwritten or duplicated. Running it again
-// adds nothing once the full window is filled.
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { closeDatabase, prisma } from '../src/db.js';
@@ -38,8 +28,6 @@ const opts = z
   })
   .parse(raw);
 
-// ---------- Deterministic random numbers ----------
-
 function mulberry32(seed: number) {
   let a = seed >>> 0;
   return () => {
@@ -55,8 +43,6 @@ const noise = (amp: number) => (rand() * 2 - 1) * amp;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
 
-// ---------- Model (Asia/Manila local time, UTC+8, no DST) ----------
-
 const MANILA_OFFSET_MS = 8 * 3600_000;
 const DAY_MS = 86_400_000;
 const manilaHour = (t: number) => (((t + MANILA_OFFSET_MS) % DAY_MS) / 3600_000 + 24) % 24;
@@ -71,15 +57,13 @@ function weather(day: number) {
   if (!w) {
     const r = rand();
     w = {
-      cloud: r < 0.25 ? 0.35 + rand() * 0.25 : 0.75 + rand() * 0.25, // ~1 in 4 days overcast
-      tempShift: noise(2.5) + (r > 0.85 ? 3 : 0), // occasional heat days
+      cloud: r < 0.25 ? 0.35 + rand() * 0.25 : 0.75 + rand() * 0.25,
+      tempShift: noise(2.5) + (r > 0.85 ? 3 : 0),
     };
     weatherByDay.set(day, w);
   }
   return w;
 }
-
-// ---------- Main ----------
 
 async function main() {
   const intervalMs = opts.interval * 60_000;
@@ -107,7 +91,6 @@ async function main() {
     return;
   }
 
-  // Walk forward in time so temperature and soil drying / watering are continuous.
   const start = Math.ceil(windowStart / intervalMs) * intervalMs;
   let airTemp = 22;
   let humidity = 75;
@@ -124,7 +107,7 @@ async function main() {
     rssi: number;
   }[] = [];
 
-  const dt = opts.interval * 60; // seconds
+  const dt = opts.interval * 60;
   for (let t = start; t <= end; t += intervalMs) {
     const h = manilaHour(t);
     const w = weather(manilaDay(t));
@@ -142,7 +125,6 @@ async function main() {
     );
 
     soil -= ((1.0 + Math.max(0, airTemp - 22) * 0.12) * dt) / 3600;
-    // Watering: mostly mornings, or when it gets too dry.
     if (soil < 30 || (h >= 6.5 && h < 7 && soil < 55 && rand() < 0.5))
       soil = Math.min(85, soil + 25 + rand() * 10);
     soil = clamp(soil + noise(0.1), 5, 100);
@@ -153,7 +135,6 @@ async function main() {
     rows.push({
       deviceId: opts.device,
       ts: new Date(t),
-      // ~0.2 % sensor read failures, like a real DHT22
       airTemp: rand() < 0.002 ? null : round(airTemp, 1),
       humidity: rand() < 0.002 ? null : round(humidity, 1),
       soilMoisture: round(soil, 1),

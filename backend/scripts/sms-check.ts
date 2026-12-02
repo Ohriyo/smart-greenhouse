@@ -1,8 +1,3 @@
-// Read-only SMS setup check. Sends NO SMS and uses no credit.
-// Usage: npm run sms:check
-// Reads SMS_PROVIDER, SMS_DRY_RUN, ALERT_PHONE_NUMBERS and the provider's settings
-// (TEXTBEE_* or SEMAPHORE_*) from the environment or backend/.env (no database needed).
-// Semaphore allows its account endpoints 2 calls per minute: run it at most once a minute.
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';

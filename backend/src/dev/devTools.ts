@@ -40,7 +40,7 @@ export function createDevTools({ enabled, commands, clock = Date.now }: Deps): D
     noteTelemetry(deviceId, simulator) {
       if (!enabled) return;
       if (simulator === true) lastSimulated.set(deviceId, clock());
-      else lastSimulated.delete(deviceId); // real hardware took over this id
+      else lastSimulated.delete(deviceId);
     },
     simulatedDevices() {
       const now = clock();

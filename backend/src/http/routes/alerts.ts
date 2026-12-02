@@ -17,7 +17,6 @@ const AlertIdSchema = z.coerce.number().int().positive();
 export function alertsRouter(sms: SmsNotifier, adminApiKey: string | undefined): Router {
   const router = Router();
 
-  // Newest first, each with the status of its SMS (sent / failed / skipped / dry run).
   router.get('/', async (req, res) => {
     const query = AlertsQuerySchema.parse(req.query);
     const page = await listAlerts(query);
@@ -29,14 +28,12 @@ export function alertsRouter(sms: SmsNotifier, adminApiKey: string | undefined):
     });
   });
 
-  // Registered before '/:id/read' so "read-all" is never taken for an id.
   router.post('/read-all', async (req, res) => {
     const body = ReadAllBodySchema.parse(req.body ?? {});
     const { updated, readAt } = await markAllAlertsRead(body.deviceId);
     res.json({ updated, readAt: readAt.toISOString() });
   });
 
-  // Pre-demo check: one real test SMS to every ALERT_PHONE_NUMBERS entry (X-Admin-Key).
   router.post(
     '/test',
     requireKey('X-Admin-Key', adminApiKey, 'ADMIN_API_KEY'),

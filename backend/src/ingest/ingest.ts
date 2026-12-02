@@ -75,8 +75,6 @@ export function createIngest({
   commands,
   storeIntervalMs,
 }: IngestDeps): Ingest {
-  // Readings of one device are processed strictly in order (presence and the
-  // alert rules depend on the previous reading); devices run concurrently.
   const queues = new Map<string, Promise<void>>();
   /** Last reported sensor error set per device ("dht,soil"), to log changes only. */
   const sensorErrors = new Map<string, string>();
@@ -120,7 +118,6 @@ export function createIngest({
     ingestReading(deviceId, body, receivedAt, via) {
       return new Promise<IngestResult>((resolve, reject) => {
         enqueue(deviceId, async () => {
-          // 1. Device state + store (the request waits for this part only).
           const ts = pickTimestamp(body.ts, receivedAt);
           let presence: PresenceResult;
           let reading: ReadingDto;
@@ -146,7 +143,6 @@ export function createIngest({
           if (!previous || previous.ts <= reading.ts) latest.set(deviceId, reading);
           resolve({ reading, commands: commands.takeFor(deviceId, via) });
 
-          // 2. Everything else, after the device got its answer.
           logSensorErrors(deviceId, body.errors);
           devTools.noteTelemetry(deviceId, body.simulator);
           if (presence.transportChanged) {
@@ -162,18 +158,14 @@ export function createIngest({
             );
           }
           const deviceDto = toDeviceDto(presence.device);
-          // device:status: online/offline, the transport or the soil calibration
-          // (acknowledgement) changed.
           if (presence.changed || presence.calibrationChanged || presence.transportChanged) {
             realtime.emitDeviceStatus(deviceDto);
           }
           realtime.emitTelemetry(reading);
           if (presence.changed) {
             log.info(`${deviceId} is online`);
-            // No "back online" alert for a device we had never heard from.
             if (presence.seenBefore) await rules.deviceCameOnline(presence.device);
           }
-          // Every reading, stored or not: an alert doesn't wait for the next stored one.
           await rules.evaluateReading(presence.device, body);
         });
       });
@@ -183,13 +175,11 @@ export function createIngest({
       const stored = await getLatestReading(deviceId);
       const storedDto = stored ? toReadingDto(stored) : null;
       const live = latest.get(deviceId) ?? null;
-      // ISO strings in UTC compare correctly as text.
       if (live && (!storedDto || live.ts >= storedDto.ts)) return live;
       return storedDto;
     },
 
     async idle() {
-      // Work may queue more work (e.g. alerts → SMS); loop until it settles.
       while (queues.size > 0) await Promise.all([...queues.values()]);
     },
   };

@@ -26,7 +26,6 @@ function scriptedFetch(...replies: (() => Response | Promise<Response>)[]) {
     });
     const reply = replies[Math.min(calls.length - 1, replies.length - 1)];
     if (!reply) throw new Error('no scripted reply');
-    // A reply that never resolves until aborted (timeout tests).
     return new Promise<Response>((resolve, reject) => {
       init?.signal?.addEventListener('abort', () => {
         reject(new DOMException('aborted', 'AbortError'));

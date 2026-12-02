@@ -74,12 +74,10 @@ export function connectMqtt({ url, username, password }: BrokerOptions): MqttCli
     clientId: `greenhouse-backend-${randomUUID().slice(0, 8)}`,
     ...(username !== undefined ? { username } : {}),
     ...(password !== undefined ? { password } : {}),
-    protocolVersion: 4, // MQTT 3.1.1, like the ESP32 (PubSubClient)
+    protocolVersion: 4,
     clean: true,
     keepalive: 30,
     reconnectPeriod: MIN_RECONNECT_MS,
-    // mqtt.js 5.16+ stops after a refused CONNACK (e.g. a wrong password) unless told
-    // otherwise. Keep trying with backoff: the login may be fixed in EMQX meanwhile.
     reconnectOnConnackError: true,
     connectTimeout: 15_000,
     resubscribe: false,
@@ -105,7 +103,6 @@ export function connectMqtt({ url, username, password }: BrokerOptions): MqttCli
         log.error(`subscribe failed: ${err.message}`);
         return;
       }
-      // EMQX answers 128 (failure) for a topic the login may not subscribe to (ACL).
       const refused = (granted ?? []).filter((g) => g.qos === 128).map((g) => g.topic);
       if (refused.length) {
         log.error(
@@ -128,10 +125,8 @@ export function connectMqtt({ url, username, password }: BrokerOptions): MqttCli
 
   client.on('reconnect', () => {
     attempt++;
-    // mqtt.js reads reconnectPeriod when it schedules the *next* attempt.
     const next = reconnectDelay(attempt);
     client.options.reconnectPeriod = next;
-    // Don't flood the log during a long outage: 1st, then every 10th attempt.
     if (attempt === 1 || attempt % 10 === 0) {
       const sec = downSince === null ? 0 : Math.round((Date.now() - downSince) / 1000);
       log.warn(
@@ -141,7 +136,6 @@ export function connectMqtt({ url, username, password }: BrokerOptions): MqttCli
   });
 
   client.on('error', (err) => {
-    // The same error repeats on every retry: log it once (until it changes).
     const text = errorText(err);
     if (text === lastError) return;
     lastError = text;

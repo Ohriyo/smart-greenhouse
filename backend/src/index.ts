@@ -39,7 +39,6 @@ function lanAddresses(): string[] {
 
 const realtime = createRealtime();
 
-// MQTT (EMQX): the ESP32's main transport. Without MQTT_URL only HTTPS readings arrive.
 const mqtt = env.MQTT_URL
   ? connectMqtt({ url: env.MQTT_URL, username: env.MQTT_USERNAME, password: env.MQTT_PASSWORD })
   : null;
@@ -50,7 +49,6 @@ const commands = createCommandRouter(
   mqtt ? createCommandPublisher(mqtt) : null,
 );
 
-// Expo Push Service → FCM → phone.
 const push = createPushSender({
   client: new Expo(env.EXPO_ACCESS_TOKEN ? { accessToken: env.EXPO_ACCESS_TOKEN } : {}),
   store: {
@@ -61,7 +59,6 @@ const push = createPushSender({
   enabled: env.PUSH_ENABLED,
 });
 
-// SMS alerts to ALERT_PHONE_NUMBERS (textbee or Semaphore). Dry run records and logs only.
 const sms = createSmsNotifier({
   store: createPrismaSmsStore(),
   provider: createSmsProvider(env),
@@ -84,7 +81,6 @@ if (env.ALERT_PHONE_NUMBERS.length === 0) {
   }
 }
 
-// Dev-only Demo tools (DEV_TOOLS=true): scenarios for the simulator.
 const devTools = createDevTools({ enabled: env.DEV_TOOLS, commands });
 if (env.DEV_TOOLS) log.warn('DEV_TOOLS=true: demo scenario endpoints are enabled (/api/dev)');
 
@@ -92,10 +88,10 @@ const rules = createRulesEngine({
   realtime,
   cooldownMs: env.ALERT_COOLDOWN_MINUTES * 60_000,
   onAlert: (alert) => {
-    void push.notifyAlert(alert); // never throws
+    void push.notifyAlert(alert);
   },
   onSmsCandidate: (candidate) => {
-    void sms.onCandidate(candidate); // never throws; runs after the reading was stored
+    void sms.onCandidate(candidate);
   },
 });
 
@@ -136,9 +132,6 @@ realtime.attach(server, (origin) => isAllowedOrigin(origin, env.CORS_ORIGIN));
 
 const stopRetention = startRetentionJob(env.READINGS_RETENTION_DAYS);
 const stopSmsSweeper = startSmsSweeper(sms);
-// Devices get a full reporting window after every start (e.g. a Render cold start).
-// Devices on MQTT are only checked while the backend is connected to the broker
-// (the ESP32 can still be connected to it and won't switch to HTTPS).
 let mqttListeningSince: Date | null = !mqtt ? startedAt : mqtt.connected ? new Date() : null;
 mqtt?.on('connect', () => {
   mqttListeningSince = new Date();
@@ -171,10 +164,10 @@ async function shutdown(signal: string): Promise<void> {
   stopSmsSweeper();
   push.stop();
   bridge?.close();
-  await mqtt?.endAsync().catch(() => undefined); // stop new MQTT readings first
-  await realtime.close(); // also closes the HTTP server
-  await ingest.idle(); // finish alert rules for readings already accepted
-  await sms.idle(); // ...and their SMS
+  await mqtt?.endAsync().catch(() => undefined);
+  await realtime.close();
+  await ingest.idle();
+  await sms.idle();
   await closeDatabase();
   process.exit(0);
 }

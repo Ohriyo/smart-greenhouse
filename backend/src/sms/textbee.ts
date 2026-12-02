@@ -73,7 +73,7 @@ function explainError(status: number, raw: string): string {
       if (text) detail = code ? `${text} (${code})` : text;
     }
   } catch {
-    /* not JSON: keep the raw text */
+    detail = raw;
   }
   const hint = HINTS[status];
   return `HTTP ${status}: ${detail}${hint ? ` (${hint})` : ''}`;

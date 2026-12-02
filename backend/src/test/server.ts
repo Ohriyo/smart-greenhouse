@@ -1,4 +1,3 @@
-// Must stay the first import: sets the test environment before the app's config loads.
 import { TEST_ADMIN_KEY, TEST_DEVICE_KEY, TEST_NUMBERS, TEST_ORIGIN } from './setup.js';
 
 import { createServer } from 'node:http';
@@ -65,7 +64,7 @@ export async function startTestServer(
   } = {},
 ): Promise<TestServer> {
   const clock = opts.clock ?? Date.now;
-  const realtime = createRealtime(); // not attached: emits are no-ops
+  const realtime = createRealtime();
   const commands = createCommandRouter(createPendingCommands(clock), opts.publisher ?? null);
   const sms = createSmsNotifier({
     store: createPrismaSmsStore(),

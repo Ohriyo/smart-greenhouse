@@ -12,7 +12,6 @@ export interface ServerToClientEvents {
   alert: (alert: AlertDto) => void;
 }
 
-// No client -> server events yet.
 export type ClientToServerEvents = Record<string, never>;
 
 export interface Realtime {
@@ -35,8 +34,6 @@ export function createRealtime(): Realtime {
     attach(httpServer, isAllowedOrigin) {
       io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
         serveClient: false,
-        // Browser clients (the Vercel web app) are checked like REST calls;
-        // the Android app sends no Origin header.
         cors: {
           origin: (origin, callback) => {
             callback(null, origin === undefined || isAllowedOrigin(origin));

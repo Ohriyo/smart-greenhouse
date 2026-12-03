@@ -92,12 +92,11 @@ describe('push sender', () => {
     push.stop();
 
     assert.deepEqual(result, { tokens: 3, sent: 3, failed: 0, removed: 0 });
-    assert.equal(sent.length, 2); // 2 + 1
+    assert.equal(sent.length, 2);
     const msg = sent[0]?.[0];
     assert.ok(msg);
     assert.equal(msg.channelId, ALERT_CHANNEL_ID);
     assert.equal(msg.priority, 'high');
-    // Same title for every severity: the body carries the alert's own wording.
     assert.equal(msg.title, 'Greenhouse alert');
     assert.equal(msg.body, 'Air temperature very high: 39 °C (max 35 °C)');
     assert.deepEqual(msg.data, { url: '/alerts', alertId: 7, deviceId: 'gh-01' });
@@ -105,7 +104,6 @@ describe('push sender', () => {
 
   it('uses one title for every severity', async () => {
     const { client, sent } = fakeClient((t) => ok(t));
-    // minSeverity "info": all three severities are pushed.
     const store = fakeStore(['ExponentPushToken[a]'], { enabled: true, minSeverity: 'info' }).store;
     const push = createPushSender({ client, store, enabled: true });
     for (const severity of ['info', 'warning', 'critical'] as const) {

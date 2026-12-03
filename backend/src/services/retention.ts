@@ -6,7 +6,7 @@ const log = createLogger('retention');
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Rows per DELETE: short transactions, so reading ingest isn't blocked for long. */
 const BATCH_SIZE = 5_000;
-const FIRST_RUN_DELAY_MS = 60_000; // let startup settle first
+const FIRST_RUN_DELAY_MS = 60_000;
 
 /**
  * Deletes raw readings older than `days` (in batches). Alerts and thresholds
@@ -16,13 +16,12 @@ export async function pruneReadings(days: number, now = new Date()): Promise<num
   const cutoff = new Date(now.getTime() - days * DAY_MS);
   let total = 0;
   for (;;) {
-    // Uses the index on Reading.ts.
     const deleted = await prisma.$executeRaw`
       DELETE FROM "Reading"
       WHERE "id" IN (SELECT "id" FROM "Reading" WHERE "ts" < ${cutoff} LIMIT ${BATCH_SIZE})`;
     total += deleted;
     if (deleted < BATCH_SIZE) break;
-    await new Promise((resolve) => setImmediate(resolve)); // let other work run
+    await new Promise((resolve) => setImmediate(resolve));
   }
   return total;
 }

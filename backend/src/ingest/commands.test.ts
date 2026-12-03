@@ -52,18 +52,18 @@ describe('command router', () => {
     router.takeFor('gh-01', 'mqtt');
     assert.equal(await router.deliver('gh-01', cal('a')), 'mqtt');
     assert.deepEqual(published, [['gh-01', 'a']]);
-    assert.deepEqual(router.takeFor('gh-01', 'mqtt'), []); // not also queued
+    assert.deepEqual(router.takeFor('gh-01', 'mqtt'), []);
   });
 
   it('queues for the next reading when the device is on HTTPS or unknown', async () => {
     const { publisher, published } = fakePublisher();
     const router = createCommandRouter(createPendingCommands(), publisher);
-    assert.equal(await router.deliver('gh-01', cal('a')), 'queued'); // never heard
+    assert.equal(await router.deliver('gh-01', cal('a')), 'queued');
     assert.deepEqual(
       router.takeFor('gh-01', 'https').map((c) => c.id),
       ['a'],
     );
-    assert.equal(await router.deliver('gh-01', cal('b', 'wet')), 'queued'); // on HTTPS
+    assert.equal(await router.deliver('gh-01', cal('b', 'wet')), 'queued');
     assert.deepEqual(published, []);
     assert.deepEqual(
       router.takeFor('gh-01', 'https').map((c) => c.id),

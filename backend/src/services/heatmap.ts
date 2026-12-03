@@ -30,10 +30,8 @@ export async function getHeatmap(
 ): Promise<HeatmapResult> {
   const to = now.getTime();
   const from = manilaFloor(to, DAY_MS) - (days - 1) * DAY_MS;
-  // `metric` is whitelisted by AlertMetricSchema, so using it as an identifier is safe.
   const col = Prisma.raw(`"${metric}"`);
 
-  // Manila-local epoch ms; day = whole days since the epoch, hour = 0–23 within it.
   const local = Prisma.sql`(${TS_EPOCH_MS} + ${MANILA_OFFSET_MS})`;
   const rows = await prisma.$queryRaw<unknown[]>`
     SELECT floor(${local} / ${DAY_MS})::bigint AS day,

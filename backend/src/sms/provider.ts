@@ -127,7 +127,6 @@ export function createSemaphoreProvider(opts: SemaphoreOptions): SmsProvider {
       };
     }
     const records = SemaphoreRecordsSchema.safeParse(json);
-    // Errors such as a wrong key or an unregistered sender name come back as a non-record body.
     if (!records.success) {
       return { retry: false, result: { ok: false, providerResponse: clean(`rejected: ${raw}`) } };
     }
@@ -145,7 +144,6 @@ export function createSemaphoreProvider(opts: SemaphoreOptions): SmsProvider {
   return {
     name: 'semaphore',
     async send(recipients, text) {
-      // Semaphore silently drops messages that start with "TEST" (their docs).
       if (/^\s*test/i.test(text)) {
         return {
           ok: false,

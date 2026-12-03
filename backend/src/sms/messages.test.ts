@@ -14,7 +14,7 @@ import {
   thresholdMessage,
 } from './messages.js';
 
-const T = Date.UTC(2026, 10, 26, 6, 32); // 14:32 in Manila
+const T = Date.UTC(2026, 10, 26, 6, 32);
 
 describe('threshold SMS (spec: "[Greenhouse] Soil moisture LOW: 18% (min 30%) at 14:32")', () => {
   it('matches the spec example exactly', () => {

@@ -1,4 +1,3 @@
-// Database-backed: needs TEST_DATABASE_URL (backend/.env.test). First import = test env.
 import {
   dbSkip,
   migrateTestDb,
@@ -37,7 +36,7 @@ const accepted: SmsSendResult = {
 };
 
 const normal = { temperature: 27.4, humidity: 61.2, soilMoisture: 43, lux: 812.5 };
-const hot = { ...normal, temperature: 36 }; // default max 35 °C
+const hot = { ...normal, temperature: 36 };
 
 const AlertsSchema = z.object({
   items: z.array(
@@ -117,9 +116,9 @@ describe(
     it('a second crossing within the cooldown → skipped_cooldown, and no send call', async () => {
       const rec = recordingProvider();
       t = await startTestServer({ provider: rec.provider });
-      await postReading(t.base, hot); // HIGH → sent
-      await postReading(t.base, normal); // back to normal → sent
-      await postReading(t.base, hot); // HIGH again within 30 min → skipped
+      await postReading(t.base, hot);
+      await postReading(t.base, normal);
+      await postReading(t.base, hot);
       await t.settle();
 
       assert.equal(rec.calls.length, 2);
@@ -149,7 +148,6 @@ describe(
     });
 
     it('a provider timeout → the SMS is saved as failed, and the reading request still succeeds', async () => {
-      // The real Semaphore provider against a server that never answers (10 s → 50 ms here).
       let requests = 0;
       const provider = createSemaphoreProvider({
         apiKey: 'test-key',

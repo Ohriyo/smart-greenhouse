@@ -1,6 +1,3 @@
-// Dev helper: prints every Socket.IO event from the backend.
-// Usage: npm run socket:watch            (defaults to http://localhost:4000)
-//        npm run socket:watch -- http://192.168.1.50:4000
 import { io } from 'socket.io-client';
 
 const url = process.argv[2] ?? 'http://localhost:4000';

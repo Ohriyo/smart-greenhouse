@@ -33,7 +33,6 @@ export interface HistoryResult {
   points: HistoryPoint[];
 }
 
-// Postgres bigint (int8) arrives as a JS bigint through the driver adapter.
 const num = z.union([z.number(), z.bigint()]).transform(Number);
 const RowSchema = z.object({ bucket: num, avg: num, min: num, max: num, count: num });
 
@@ -59,7 +58,6 @@ export async function getHistory(
   const bucketMs = Math.ceil(rangeMs / TARGET_POINTS);
   const to = now.getTime();
   const from = to - rangeMs;
-  // `metric` is whitelisted by HistoryMetricSchema, so using it as an identifier is safe.
   const col = Prisma.raw(`"${metric}"`);
 
   const rows = await prisma.$queryRaw<unknown[]>`

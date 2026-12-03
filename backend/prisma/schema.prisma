@@ -1,8 +1,3 @@
-// Smart Greenhouse data model (PostgreSQL: Neon in production, a local server for tests).
-// String fields documented as enums are validated with Zod in the app layer.
-// All timestamps are `timestamptz` (stored in UTC).
-// NOTE: there is no soil temperature sensor — never add soil temperature fields.
-
 generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"
@@ -14,7 +9,7 @@ datasource db {
 }
 
 model Device {
-  id        String    @id // "gh-01": deviceId in POST /api/readings (default DEFAULT_DEVICE_ID)
+  id        String    @id
   name      String
   online    Boolean   @default(false)
   lastSeen  DateTime? @db.Timestamptz(3)
@@ -44,17 +39,17 @@ model Reading {
   deviceId     String
   /// When the reading was taken (the device clock if plausible, else the time it arrived).
   ts           DateTime @db.Timestamptz(3)
-  airTemp      Float? // °C (DHT22)
-  humidity     Float? // %RH (DHT22)
-  soilMoisture Float? // % after dry/wet calibration
-  soilRaw      Int? // sensor output in mV
-  lux          Float? // BH1750
-  rssi         Int? // dBm
+  airTemp      Float?
+  humidity     Float?
+  soilMoisture Float?
+  soilRaw      Int?
+  lux          Float?
+  rssi         Int?
 
   device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@index([deviceId, ts])
-  @@index([ts]) // retention job and time-range scans
+  @@index([ts])
 }
 
 model Thresholds {
@@ -76,9 +71,9 @@ model Alert {
   id       Int       @id @default(autoincrement())
   deviceId String
   ts       DateTime  @db.Timestamptz(3)
-  type     String // "above_max" | "below_min" | "recovered" | "offline" | "online"
-  severity String // "info" | "warning" | "critical"
-  metric   String? // "airTemp" | "humidity" | "soilMoisture" | "lux" (threshold alerts only)
+  type     String
+  severity String
+  metric   String?
   value    Float?
   /// The limit that was crossed (breach alerts only; null for recovered/offline/online).
   /// Exposed as `limit` in the API.
@@ -93,21 +88,19 @@ model Alert {
   @@index([deviceId, metric])
 }
 
-// Expo push token of a phone that wants closed-app alerts (expo-notifications).
 model PushToken {
   id        Int      @id @default(autoincrement())
-  token     String   @unique // "ExponentPushToken[...]"
+  token     String   @unique
   platform  String   @default("android")
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   /// Last time the app (re)registered this token.
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
-// Single-user app: one row (id = 1) holds the push notification preferences.
 model NotificationSettings {
   id          Int      @id @default(1)
   enabled     Boolean  @default(true)
-  minSeverity String   @default("warning") // "info" | "warning" | "critical"
+  minSeverity String   @default("warning")
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 }
 

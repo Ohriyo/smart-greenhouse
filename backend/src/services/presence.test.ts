@@ -1,4 +1,3 @@
-// Database-backed: needs TEST_DATABASE_URL (backend/.env.test). First import = test env.
 import { dbSkip, migrateTestDb, resetDb } from '../test/server.js';
 
 import assert from 'node:assert/strict';
@@ -11,14 +10,13 @@ const SEC = 1000;
 describe('offline sweep per transport', { skip: dbSkip }, () => {
   const now = new Date();
   const ago = (sec: number) => new Date(now.getTime() - sec * SEC);
-  const longAgo = ago(3600); // the backend has been listening for an hour
+  const longAgo = ago(3600);
 
   before(() => {
     migrateTestDb();
   });
   beforeEach(async () => {
     await resetDb();
-    // Both silent for 60 s with a 10 s interval: past 3 × 10 + 2 = 32 s.
     for (const [id, transport] of [
       ['gh-mqtt', 'mqtt'],
       ['gh-https', 'https'],

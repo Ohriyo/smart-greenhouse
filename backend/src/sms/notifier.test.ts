@@ -18,7 +18,7 @@ import {
 } from './store.js';
 
 const MIN = 60_000;
-const T0 = Date.UTC(2026, 10, 26, 6, 0); // 14:00 in Manila
+const T0 = Date.UTC(2026, 10, 26, 6, 0);
 const NUMBERS = ['09171234567', '09187654321'];
 
 /** In-memory SmsStore with the same semantics as the Prisma one. */
@@ -28,7 +28,6 @@ function createFakeStore() {
   const alertIds = new Map<string, number>();
   const matches = (r: SmsAlertRow, q: SmsQuery) =>
     r.deviceId === q.deviceId && r.sensor === q.sensor && q.conditions.includes(r.condition);
-  // Rows are appended in time order (the fake clock only moves forward).
   const newest = (list: SmsAlertRow[]) => list.at(-1) ?? null;
 
   const store: SmsStore = {
@@ -175,7 +174,7 @@ describe('SMS on threshold crossings', () => {
 
   it('back to normal: one SMS, only after a texted HIGH/LOW', async () => {
     const t = build();
-    await t.sms.onCandidate(normal()); // nothing was announced
+    await t.sms.onCandidate(normal());
     assert.equal(t.calls.length, 0);
     assert.equal(t.rows.length, 0);
 
@@ -187,19 +186,19 @@ describe('SMS on threshold crossings', () => {
     assert.equal(t.rows[1]?.condition, 'NORMAL');
     assert.equal(t.rows[1].kind, 'recovery');
 
-    await t.sms.onCandidate(normal()); // already closed
+    await t.sms.onCandidate(normal());
     assert.equal(t.calls.length, 2);
   });
 
   it('no back-to-normal for a crossing that was only skipped', async () => {
     const t = build();
-    await t.sms.onCandidate(high()); // sent 14:00
+    await t.sms.onCandidate(high());
     t.advance(2 * MIN);
-    await t.sms.onCandidate(normal()); // sent 14:02
+    await t.sms.onCandidate(normal());
     t.advance(3 * MIN);
-    await t.sms.onCandidate(high()); // skipped (cooldown)
+    await t.sms.onCandidate(high());
     t.advance(1 * MIN);
-    await t.sms.onCandidate(normal()); // the owner already knows it's normal
+    await t.sms.onCandidate(normal());
     assert.equal(t.calls.length, 2);
     assert.deepEqual(
       t.rows.map((r) => r.status),
@@ -214,7 +213,7 @@ describe('SMS on threshold crossings', () => {
     await t.sms.onCandidate(high());
     assert.equal(t.rows[0]?.status, 'failed');
     assert.equal(t.rows[0].providerResponse, 'HTTP 401: nope');
-    await t.sms.onCandidate(high()); // retried by the next crossing
+    await t.sms.onCandidate(high());
     assert.equal(t.calls.length, 2);
   });
 
@@ -259,7 +258,7 @@ describe('SMS on threshold crossings', () => {
     );
     assert.equal(t.calls.length, 2);
     assert.equal(t.rows[2]?.status, 'skipped_daily_cap');
-    t.advance(24 * 60 * MIN + MIN); // the window is inclusive: exactly 24 h still counts
+    t.advance(24 * 60 * MIN + MIN);
     await t.sms.onCandidate(high({ metric: 'lux', value: 90_000, limit: 50_000 }));
     assert.equal(t.calls.length, 3, 'a rolling 24 h window');
   });
@@ -268,7 +267,7 @@ describe('SMS on threshold crossings', () => {
 describe('test SMS (POST /api/alerts/test)', () => {
   it('goes to every number, ignores the daily cap, at most 5 per hour', async () => {
     const t = build({ dailyCap: 1 });
-    await t.sms.onCandidate(high()); // uses the whole daily cap
+    await t.sms.onCandidate(high());
     for (let i = 0; i < TEST_LIMIT_PER_HOUR; i++) {
       const r = await t.sms.sendTest();
       assert.equal(r.outcome === 'done' ? r.attempt.status : r.outcome, 'sent');

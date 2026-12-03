@@ -33,7 +33,7 @@ describe('devTools', () => {
   it('real hardware taking over the same id removes the simulator mark', () => {
     const { tools } = build();
     tools.noteTelemetry('gh-01', true);
-    tools.noteTelemetry('gh-01', undefined); // a reading without the marker = real ESP32
+    tools.noteTelemetry('gh-01', undefined);
     assert.deepEqual(tools.simulatedDevices(), []);
     tools.noteTelemetry('gh-01', false);
     assert.deepEqual(tools.simulatedDevices(), []);

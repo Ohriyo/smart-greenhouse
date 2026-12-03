@@ -20,7 +20,6 @@ export function createCommandPublisher(client: PublishClient): CommandPublisher 
   return {
     isConnected: () => client.connected,
     async publish(deviceId, command: DeviceCommand) {
-      // Without this check mqtt.js would queue the publish until it reconnects.
       if (!client.connected) throw new Error('MQTT broker not connected');
       let timer: NodeJS.Timeout | undefined;
       const timeout = new Promise<never>((_, reject) => {

@@ -20,10 +20,10 @@ export function poolConfig(url: string): pg.PoolConfig {
   const parsed = new URL(url);
   const sslmode = parsed.searchParams.get('sslmode');
   const base = {
-    max: 5, // one small instance: plenty, and well under Neon's connection limits
-    connectionTimeoutMillis: 10_000, // a suspended Neon compute wakes up in ~1 s
+    max: 5,
+    connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
-    allowExitOnIdle: true, // idle connections never keep the process (or a test run) alive
+    allowExitOnIdle: true,
   };
   if (sslmode === 'disable' || (LOCAL_HOSTS.has(parsed.hostname) && sslmode === null)) {
     return { ...base, connectionString: url };
@@ -34,7 +34,6 @@ export function poolConfig(url: string): pg.PoolConfig {
     ...base,
     connectionString: parsed.toString(),
     ssl: { rejectUnauthorized: true },
-    // SCRAM-SHA-256-PLUS when the server offers it (Neon does).
     enableChannelBinding: true,
   };
 }

@@ -153,7 +153,7 @@ describe('checkTextbeeAccount', () => {
         }),
     });
     const result = await check(fetchFn);
-    assert.equal(result.ok, true); // warnings only
+    assert.equal(result.ok, true);
     const warns = levels(result, 'warn').join('\n');
     assert.match(warns, /3 h ago/);
     assert.match(warns, /Unrestricted/);

@@ -1,4 +1,4 @@
-/** Chart helpers shared by AreaLineChart, MiniSparkline and the gauges. Pure functions. */
+/** Chart helpers shared by AreaLineChart and the gauges. Pure functions. */
 
 export interface Pt {
   x: number;
@@ -150,19 +150,4 @@ export function bandPath(upper: readonly (Pt | null)[], lower: readonly (Pt | nu
   }
   flush();
   return d;
-}
-
-/** Simple trend from the last values: compares the newest third with the oldest third. */
-export function trendOf(
-  values: readonly (number | null)[],
-  epsilon: number,
-): 'up' | 'down' | 'flat' | null {
-  const v = values.filter((x): x is number => x !== null);
-  if (v.length < 3) return null;
-  const k = Math.max(1, Math.floor(v.length / 3));
-  const avg = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
-  const diff = avg(v.slice(-k)) - avg(v.slice(0, k));
-  if (diff > epsilon) return 'up';
-  if (diff < -epsilon) return 'down';
-  return 'flat';
 }

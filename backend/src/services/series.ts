@@ -58,7 +58,6 @@ export interface StatsResult {
   stats: Record<SeriesMetric, MetricStats>;
 }
 
-// Postgres bigint/numeric may arrive as bigint; avg of no rows is null.
 const num = z.union([z.number(), z.bigint()]).transform(Number);
 const numOrNull = z
   .union([z.number(), z.bigint(), z.null()])
@@ -161,7 +160,6 @@ export async function getStats(
     FROM "Reading"
     WHERE "deviceId" = ${deviceId} AND "ts" >= ${new Date(from)} AND "ts" <= ${new Date(to)}`;
 
-  // An aggregate without GROUP BY always returns exactly one row.
   const [first] = z.array(z.record(z.string(), z.unknown())).length(1).parse(rows);
   const row = first ?? {};
   const field = (key: string) => numOrNull.parse(row[key] ?? null);

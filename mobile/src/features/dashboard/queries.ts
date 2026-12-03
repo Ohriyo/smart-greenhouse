@@ -41,9 +41,10 @@ export function useDevicesQuery() {
 }
 
 /**
- * Device + newest reading, written into the live store. Polled every 10 s while
- * the app is in the foreground: the data stays current even without the socket,
- * and every poll result is recorded (liveness, connection banner).
+ * Device + newest reading, written into the live store and the recent buffer
+ * (sparklines). Polled every 10 s while the app is in the foreground: the data
+ * stays current even without the socket, and every poll result is recorded
+ * (liveness, connection banner).
  */
 export function useLatestQuery(deviceId: string | undefined) {
   const { apiUrl, ready } = useServer();
@@ -55,7 +56,10 @@ export function useLatestQuery(deviceId: string | undefined) {
         const latest = await api.latest(deviceId ?? '', signal);
         const live = useLiveStore.getState();
         live.upsertDevice(latest.device);
-        if (latest.reading) live.setReading(latest.reading);
+        if (latest.reading) {
+          live.setReading(latest.reading);
+          useRecentStore.getState().append(latest.reading);
+        }
         live.setPoll('ok');
         return latest;
       } catch (err) {

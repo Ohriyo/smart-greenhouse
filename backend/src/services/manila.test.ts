@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 
 import { DAY_MS, HOUR_MS, manilaDayLabel, manilaFloor } from './manila.js';
 
-// 2026-11-09 13:20:00 UTC = 21:20 in Manila (Monday).
 const NOW = Date.UTC(2026, 10, 9, 13, 20);
 
 describe('Manila calendar math', () => {
@@ -23,7 +22,7 @@ describe('Manila calendar math', () => {
   });
 
   it('just after Manila midnight is already the next day', () => {
-    const t = Date.UTC(2026, 10, 9, 16, 5); // 00:05 Tue in Manila
+    const t = Date.UTC(2026, 10, 9, 16, 5);
     assert.deepEqual(manilaDayLabel(manilaFloor(t, DAY_MS)), {
       date: '2026-11-10',
       weekday: 'Tue',

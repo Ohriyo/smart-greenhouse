@@ -86,9 +86,9 @@ export function alertMessage(to: string, alert: AlertDto): ExpoPushMessage {
     title: ALERT_TITLE,
     body: alert.message,
     sound: 'default',
-    priority: 'high', // wakes the phone from Doze (Android)
+    priority: 'high',
     channelId: ALERT_CHANNEL_ID,
-    ttl: 24 * 3600, // phone off for a day: the alert is old news
+    ttl: 24 * 3600,
     data: { url: ALERTS_URL, alertId: alert.id, deviceId: alert.deviceId },
   };
 }
@@ -112,7 +112,7 @@ export function createPushSender(opts: {
       timer = undefined;
       void checkReceipts();
     }, receiptDelayMs);
-    timer.unref(); // don't keep the process alive for it
+    timer.unref();
   }
 
   async function removeDead(tokens: string[]): Promise<number> {
@@ -131,12 +131,10 @@ export function createPushSender(opts: {
       try {
         tickets = await client.sendPushNotificationsAsync(chunk);
       } catch (err) {
-        // Whole request failed: no internet on the laptop, Expo down, ...
         result.failed += chunk.length;
         log.warn(`push request failed: ${err instanceof Error ? err.message : String(err)}`);
         continue;
       }
-      // Tickets are in the same order as the messages.
       tickets.forEach((ticket, i) => {
         const to = chunk[i]?.to;
         const token = typeof to === 'string' ? to : '';
@@ -174,7 +172,6 @@ export function createPushSender(opts: {
         if (!entry) continue;
         const receipt = receipts[id];
         if (!receipt) {
-          // Not ready yet: try again later, but not forever.
           entry.checks++;
           if (entry.checks >= MAX_RECEIPT_CHECKS) pending.delete(id);
           continue;

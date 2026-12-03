@@ -41,7 +41,12 @@ export interface ColorTokens {
   skeleton: string;
   shadow: string;
   chart: { airTemp: string; humidity: string; soilMoisture: string; lux: string; grid: string };
+  /** Home card sparklines: `line` for line, fill and dot; `text` for the delta (4.5:1). */
+  spark: Record<SparkColorKey, { line: string; text: string }>;
 }
+
+/** The four metrics plus the shared Critical red. */
+export type SparkColorKey = 'airTemp' | 'humidity' | 'soilMoisture' | 'lux' | 'critical';
 
 export const lightColors: ColorTokens = {
   background: '#F4F7F5',
@@ -84,6 +89,13 @@ export const lightColors: ColorTokens = {
     lux: '#B8860B', // deeper amber: a 2 px line on white needs 3:1
     grid: '#DDE3DF',
   },
+  spark: {
+    airTemp: { line: '#E5484D', text: '#CE2C31' },
+    humidity: { line: '#3B82F6', text: '#2563EB' },
+    soilMoisture: { line: '#3F8F63', text: '#2B7650' },
+    lux: { line: '#E0A100', text: '#946800' },
+    critical: { line: '#DC2626', text: '#DC2626' },
+  },
 };
 
 /** Dark mode (not in the prototype): near-black green-tinted surfaces, same accents, lifted for contrast. */
@@ -125,6 +137,13 @@ export const darkColors: ColorTokens = {
     soilMoisture: '#5BBF86',
     lux: '#E8BE4F',
     grid: '#26312B',
+  },
+  spark: {
+    airTemp: { line: '#F27A7D', text: '#F27A7D' },
+    humidity: { line: '#6FA3F8', text: '#6FA3F8' },
+    soilMoisture: { line: '#5BBF86', text: '#5BBF86' },
+    lux: { line: '#F0C030', text: '#F0C030' },
+    critical: { line: '#F87171', text: '#F87171' },
   },
 };
 

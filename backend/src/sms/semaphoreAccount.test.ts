@@ -43,7 +43,6 @@ describe('checkSemaphoreAccount', () => {
       /Sender name "etanim" is registered \(status: Active\)/,
       'case-insensitive match',
     );
-    // exactly the two documented calls, key as a query parameter
     assert.equal(urls.length, 2);
     assert.ok(urls[0]?.startsWith('https://api.semaphore.co/api/v4/account?apikey='));
     assert.ok(urls[1]?.startsWith('https://api.semaphore.co/api/v4/account/sendernames?apikey='));

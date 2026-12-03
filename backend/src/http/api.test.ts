@@ -1,4 +1,3 @@
-// Database-backed: needs TEST_DATABASE_URL (backend/.env.test). First import = test env.
 import {
   dbSkip,
   migrateTestDb,
@@ -169,9 +168,9 @@ describe('HTTP API on PostgreSQL', { skip: dbSkip }, () => {
         [reading({ humidity: -5 }), 'humidity'],
         [reading({ soilMoisture: '43' }), 'soilMoisture'],
         [reading({ lux: 250_000 }), 'lux'],
-        [{ temperature: 27, humidity: 60, soilMoisture: 40 }, 'lux'], // missing
-        [{ humidity: 60, soilMoisture: 40, lux: 1 }, 'temperature'], // missing
-        [reading({ airTemp: 27 }), 'airTemp'], // both names
+        [{ temperature: 27, humidity: 60, soilMoisture: 40 }, 'lux'],
+        [{ humidity: 60, soilMoisture: 40, lux: 1 }, 'temperature'],
+        [reading({ airTemp: 27 }), 'airTemp'],
         [reading({ deviceId: 'bad id!' }), 'deviceId'],
         [reading({ rssi: 12 }), 'rssi'],
       ];
@@ -242,10 +241,7 @@ describe('HTTP API on PostgreSQL', { skip: dbSkip }, () => {
     it('/latest returns the newest reading even when it was not stored', async () => {
       const base = Date.now() - 5 * MIN;
       await postReading(t.base, reading({ ts: base, intervalSec: 10 }));
-      await postReading(
-        t.base,
-        reading({ ts: base + 10_000, intervalSec: 10, temperature: 31.5 }),
-      );
+      await postReading(t.base, reading({ ts: base + 10_000, intervalSec: 10, temperature: 31.5 }));
       for (const url of ['/api/readings/latest', '/api/devices/gh-01/latest']) {
         const body = LatestSchema.parse(await (await fetch(`${t.base}${url}`)).json());
         assert.equal(body.reading.id, null, url);
@@ -291,7 +287,7 @@ describe('HTTP API on PostgreSQL', { skip: dbSkip }, () => {
         { minutesAgo: 10, airTemp: 30 },
         { minutesAgo: 50, airTemp: 10 },
         { minutesAgo: 30, airTemp: 20 },
-        { minutesAgo: 90, airTemp: 99 }, // outside 1h
+        { minutesAgo: 90, airTemp: 99 },
       ]);
       const res = await fetch(`${t.base}/api/readings?range=1h`);
       assert.equal(res.status, 200);
@@ -330,7 +326,7 @@ describe('HTTP API on PostgreSQL', { skip: dbSkip }, () => {
         { minutesAgo: 5, airTemp: 20, humidity: 50 },
         { minutesAgo: 60, airTemp: 25, humidity: null },
         { minutesAgo: 600, airTemp: 30, humidity: 70 },
-        { minutesAgo: 25 * 60, airTemp: 99, humidity: 99 }, // outside 24h
+        { minutesAgo: 25 * 60, airTemp: 99, humidity: 99 },
       ]);
       const res = await fetch(`${t.base}/api/stats?range=24h`);
       assert.equal(res.status, 200);
@@ -370,9 +366,8 @@ describe('HTTP API on PostgreSQL', { skip: dbSkip }, () => {
         { minutesAgo: 65, airTemp: 25 },
         { minutesAgo: 125, airTemp: null },
         { minutesAgo: 600, airTemp: 30 },
-        { minutesAgo: 25 * 60, airTemp: 99 }, // outside 24h
+        { minutesAgo: 25 * 60, airTemp: 99 },
       ]);
-      // Two readings in one bucket (24h → 432 000 ms buckets, aligned to the epoch).
       const bucketMs = 432_000;
       const bucket = Math.floor((Date.now() - 300 * MIN) / bucketMs) * bucketMs;
       await prisma.reading.createMany({
@@ -415,9 +410,8 @@ describe('HTTP API on PostgreSQL', { skip: dbSkip }, () => {
       await seed([]);
       const HOUR = 60 * MIN;
       const DAY = 24 * HOUR;
-      const MANILA = 8 * HOUR; // UTC+8, no daylight saving
+      const MANILA = 8 * HOUR;
       const now = Date.now();
-      // Two readings in the same Manila hour, about 3 h ago.
       const hourStart = Math.floor((now - 3 * HOUR + MANILA) / HOUR) * HOUR - MANILA;
       await prisma.reading.createMany({
         data: [
@@ -460,7 +454,7 @@ describe('HTTP API on PostgreSQL', { skip: dbSkip }, () => {
     it('GET /api/devices/:id/recent: raw readings of the last N minutes, oldest first', async () => {
       await seed([
         { minutesAgo: 5, airTemp: 22 },
-        { minutesAgo: 40, airTemp: 99 }, // outside 30 min
+        { minutesAgo: 40, airTemp: 99 },
         { minutesAgo: 20, airTemp: 21 },
       ]);
       const res = await fetch(`${t.base}/api/devices/gh-01/recent?minutes=30`);

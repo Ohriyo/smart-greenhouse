@@ -1,5 +1,3 @@
-// SMS log types and pure helpers. No database import here (the Prisma
-// implementation is in prismaStore.ts), so the SMS logic is testable without one.
 import type { SmsAlert } from '../generated/prisma/client.js';
 
 export type SmsKind = 'threshold' | 'recovery' | 'offline' | 'online' | 'test';

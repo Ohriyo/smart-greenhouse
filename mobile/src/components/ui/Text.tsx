@@ -14,7 +14,7 @@ export interface TextProps extends RNTextProps {
   uppercase?: boolean;
 }
 
-const COLOR_KEY: Record<TextColor, Exclude<keyof ColorTokens, 'chart'>> = {
+const COLOR_KEY: Record<TextColor, Exclude<keyof ColorTokens, 'chart' | 'spark'>> = {
   primary: 'text',
   secondary: 'textSecondary',
   tertiary: 'textTertiary',

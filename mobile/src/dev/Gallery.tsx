@@ -35,7 +35,13 @@ import { formatAxis } from '@/utils/sensors';
 const now = Date.now();
 const MIN = 60_000;
 const wave = (i: number, base: number, amp: number) => base + Math.sin(i / 3) * amp + (i % 5) * 0.1;
-const SPARK = Array.from({ length: 24 }, (_, i) => wave(i, 30, 1));
+const sparkHistory = (base: number, amp: number, last: number) =>
+  Array.from({ length: 20 }, (_, i) => ({
+    t: now - (19 - i) * 10_000,
+    v: i === 19 ? last : wave(i, base, amp),
+  }));
+const TEMP_HISTORY = sparkHistory(30, 1, 30.9);
+const LUX_HISTORY = sparkHistory(27_800, 0, 27_800);
 const TREND: ChartPoint[] = Array.from({ length: 60 }, (_, i) => ({
   t: now - (59 - i) * 30_000,
   v: i > 20 && i < 25 ? null : wave(i, 28, 2.5) + i * 0.05,
@@ -194,8 +200,8 @@ export default function Gallery() {
             metric="airTemp"
             value={30.9}
             status={{ tone: 'ok', label: 'Good' }}
-            trend="up"
-            sparkline={SPARK}
+            delta={30.9 - (TEMP_HISTORY[18]?.v ?? 30.9)}
+            history={TEMP_HISTORY}
             onPress={() => undefined}
           />
         </View>
@@ -204,8 +210,8 @@ export default function Gallery() {
             metric="lux"
             value={27_800}
             status={{ tone: 'warning', label: 'High' }}
-            trend="flat"
-            sparkline={SPARK}
+            delta={0}
+            history={LUX_HISTORY}
           />
         </View>
       </View>

@@ -21,6 +21,6 @@ export function corsMiddleware(allowed: readonly string[]): RequestHandler {
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'X-Device-Key', 'X-Admin-Key'],
-    maxAge: 600, // browsers may cache the preflight for 10 min
+    maxAge: 600,
   });
 }

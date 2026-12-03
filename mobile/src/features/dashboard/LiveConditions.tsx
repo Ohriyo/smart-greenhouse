@@ -2,27 +2,20 @@ import { router } from 'expo-router';
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useShallow } from 'zustand/react/shallow';
+
 import { SensorCard } from '@/components/greenhouse';
-import { SectionHeader } from '@/components/ui';
+import { SectionHeader, SPARK_SLOTS } from '@/components/ui';
 import { useLiveStore } from '@/store/liveStore';
-import { selectRecent, useRecentStore } from '@/store/recentStore';
+import { selectRecent, useRecentStore, type RecentPoint } from '@/store/recentStore';
 import type { AlertMetric, Thresholds } from '@/types/api';
-import { trendOf } from '@/utils/chart';
 import { MANILA_TZ } from '@/utils/manilaTime';
 import { limitsFor, sensorStatus } from '@/utils/sensors';
+import type { SparkPoint } from '@/utils/sparkGeometry';
 
 import { useLiveness } from './useLiveness';
 
 const ORDER: AlertMetric[] = ['airTemp', 'humidity', 'soilMoisture', 'lux'];
-/** Sparkline window. */
-const SPARK_MS = 2 * 60_000;
-/** Change over the sparkline window that counts as a trend (per metric). */
-const TREND_EPSILON: Record<AlertMetric, number> = {
-  airTemp: 0.2,
-  humidity: 1,
-  soilMoisture: 1,
-  lux: 50,
-};
 /** Below this width (or with big fonts) the grid uses one column. */
 const ONE_COLUMN_BELOW = 360;
 
@@ -62,10 +55,24 @@ export function LiveConditions({
   );
 }
 
+/** The last `count` readings of one metric that have a value, oldest → newest (same point objects). */
+function lastReadings(
+  points: readonly RecentPoint[],
+  metric: AlertMetric,
+  count: number,
+): RecentPoint[] {
+  const out: RecentPoint[] = [];
+  for (let i = points.length - 1; i >= 0 && out.length < count; i--) {
+    const p = points[i];
+    if (p && p[metric] !== null) out.push(p);
+  }
+  return out.reverse();
+}
+
 /**
- * One card bound to the stores. Selectors return primitives or stable arrays, so
- * a card re-renders only when its own data changes — never on the 1-second
- * "Updated 2 s ago" tick (that text owns its own timer).
+ * One card bound to the stores. Selectors return primitives or shallow-equal
+ * arrays, so a card re-renders only when its own sensor's data changes — never
+ * on the 1-second "Updated 2 s ago" tick (that text owns its own timer).
  */
 const HomeSensorCard = memo(function HomeSensorCard({
   deviceId,
@@ -82,15 +89,19 @@ const HomeSensorCard = memo(function HomeSensorCard({
 }) {
   const value = useLiveStore((s) => s.readings[deviceId]?.[metric] ?? null);
   const liveness = useLiveness(deviceId);
-  const points = useRecentStore((s) => selectRecent(s, deviceId));
+  const recent = useRecentStore(
+    useShallow((s) => lastReadings(selectRecent(s, deviceId), metric, SPARK_SLOTS)),
+  );
 
-  const { sparkline, trend } = useMemo(() => {
-    const last = points[points.length - 1];
-    if (!last) return { sparkline: [] as (number | null)[], trend: null };
-    const since = last.t - SPARK_MS;
-    const series = points.filter((p) => p.t >= since).map((p) => p[metric]);
-    return { sparkline: series, trend: trendOf(series, TREND_EPSILON[metric]) };
-  }, [points, metric]);
+  const { history, delta } = useMemo(() => {
+    const series: SparkPoint[] = recent.flatMap((p) => {
+      const v = p[metric];
+      return v === null ? [] : [{ t: p.t, v }];
+    });
+    const last = series[series.length - 1];
+    const prev = series[series.length - 2];
+    return { history: series, delta: last && prev ? last.v - prev.v : null };
+  }, [recent, metric]);
 
   const status = useMemo(
     () => sensorStatus(metric, value, min, max, liveness),
@@ -103,8 +114,8 @@ const HomeSensorCard = memo(function HomeSensorCard({
       metric={metric}
       value={value}
       status={status}
-      trend={liveness === 'live' ? trend : null}
-      sparkline={sparkline}
+      delta={delta}
+      history={history}
       onPress={press}
     />
   );

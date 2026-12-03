@@ -1,22 +1,3 @@
-// Dev-only ESP32 simulator. Behaves like the firmware (docs/api-contract.md §4):
-// - MQTT (when MQTT_URL is set): telemetry on greenhouse/{id}/telemetry, retained
-//   "online" on greenhouse/{id}/status with the Last Will "offline", commands from
-//   greenhouse/{id}/command; while the broker is unreachable it falls back to HTTPS.
-// - HTTPS: POST /api/readings with X-Device-Key; commands come back in the response.
-// Commands: soil calibration, and the scenarios of the app's dev-only Demo sheet
-// (backend DEV_TOOLS=true).
-//
-//   npm run sim                          gh-01 every 30 s (MQTT if MQTT_URL is set, else HTTPS)
-//   npm run sim -- --transport http      HTTPS only
-//   npm run sim -- --interval 5          a reading every 5 s (snappier demos)
-//   npm run sim -- --hot                 force high temperature (alerts)
-//   npm run sim -- --dry                 soil dries fast, no watering (alerts)
-//   npm run sim -- --stall-after 60      stop sending after 60 s (offline test)
-//   npm run sim -- --url https://<your-service>.onrender.com --device gh-02
-//
-// The device key is DEVICE_API_KEY from backend/.env, or --key. The broker login is
-// --mqtt-user / --mqtt-pass, or MQTT_USERNAME / MQTT_PASSWORD from backend/.env.
-// Ctrl+C drops the MQTT connection without a goodbye, so the broker sends the Last Will.
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -27,12 +8,8 @@ import { DeviceCommandSchema, DeviceIdSchema, type DeviceCommand } from '../src/
 import type { SimScenario } from '../src/dev/scenarios.js';
 import { errorText } from '../src/mqtt/client.js';
 
-// backend/.env for the defaults (without the backend's full config: the
-// simulator needs no database and may target a remote backend).
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
-
-// ---------- CLI ----------
 
 const HELP = `Usage: npm run sim -- [options]
   --device <id>        device id (default gh-01)
@@ -117,11 +94,8 @@ if (opts.transport === 'mqtt' && !opts.mqttUrl) {
   process.exit(1);
 }
 
-// ---------- Simulation model ----------
-
-// soilRaw is the sensor output in millivolts, like the firmware (analogReadMilliVolts).
-const SOIL_RAW_DRY = 2600; // mV in dry air (calibration "dry", 0 %)
-const SOIL_RAW_WET = 1200; // mV in water (calibration "wet", 100 %)
+const SOIL_RAW_DRY = 2600;
+const SOIL_RAW_WET = 1200;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const noise = (amp: number) => (Math.random() * 2 - 1) * amp;
@@ -152,21 +126,17 @@ const sim = {
   lux: 0,
   rssi: -58,
   cloud: 0.9,
-  // Soil calibration reported back (like the firmware's NVS values); the
-  // simulation itself uses SOIL_RAW_DRY/WET.
   soilDryMv: SOIL_RAW_DRY,
   soilWetMv: SOIL_RAW_WET,
 };
 
 function targetAirTemp(h: number): number {
-  if (sim.hot) return 40; // past the critical point (>= 38 °C with the default 35 °C limit)
+  if (sim.hot) return 40;
   return outsideTemp(h) + 6 * daylight(h) * sim.cloud;
 }
 
-// Start near equilibrium so the first readings are realistic.
 {
   const h = hourOfDay();
-  // --hot starts just below the default airTempMax (35 °C) so alerts show up quickly.
   sim.airTemp = sim.hot ? 34 : targetAirTemp(h);
   sim.humidity = clamp(90 - (sim.airTemp - 16) * 2.2, 25, 98);
   sim.lux = daylight(h) * 35_000 * sim.cloud;
@@ -178,13 +148,11 @@ function step(dt: number): void {
   sim.lux =
     daylight(h) > 0 ? daylight(h) * 35_000 * sim.cloud * (1 + noise(0.02)) : Math.random() * 3;
 
-  // --hot heats fast (τ = 60 s): above the 35 °C limit within a reading or two.
   sim.airTemp = approach(sim.airTemp, targetAirTemp(h), dt, sim.hot ? 60 : 600) + noise(0.05);
 
   const rhTarget = clamp(90 - (sim.airTemp - 16) * 2.2, 25, 98);
   sim.humidity = clamp(approach(sim.humidity, rhTarget, dt, 300) + noise(0.3), 0, 100);
 
-  // Soil dries faster when warm; --dry makes it ~40 %/h for quick alerts.
   const dryPerHour = (sim.dry ? 40 : 1.2) + Math.max(0, sim.airTemp - 20) * 0.15;
   sim.soilMoisture = Math.max(5, sim.soilMoisture - (dryPerHour * dt) / 3600);
   const randomWatering = sim.soilMoisture < 55 && Math.random() < dt / (3 * 3600);
@@ -208,7 +176,6 @@ function readingBody() {
     ts: Date.now(),
     intervalSec: opts.interval,
     uptimeSec: Math.round((Date.now() - startedAt) / 1000),
-    // Dev-only marker: lets the backend's Demo tools tell this from real hardware.
     simulator: true,
     temperature: round(sim.airTemp, 1),
     humidity: round(sim.humidity, 1),
@@ -220,8 +187,6 @@ function readingBody() {
     soilWetMv: sim.soilWetMv,
   };
 }
-
-// ---------- MQTT ----------
 
 const topic = {
   telemetry: `greenhouse/${opts.device}/telemetry`,
@@ -242,7 +207,6 @@ function startMqtt(url: string): MqttClient {
     reconnectPeriod: 5_000,
     reconnectOnConnackError: true,
     connectTimeout: 15_000,
-    // The broker publishes this (retained) when the connection dies without a goodbye.
     will: { topic: topic.status, payload: Buffer.from('offline'), qos: 1, retain: true },
   });
   let lastError = '';
@@ -255,7 +219,6 @@ function startMqtt(url: string): MqttClient {
     client.subscribe(topic.command, { qos: 1 });
   });
   client.on('close', () => {
-    // Once per outage, not on every failed retry.
     if (up && !stopping) console.warn('MQTT disconnected: readings go over HTTPS until it is back');
     up = false;
   });
@@ -303,8 +266,6 @@ async function keepAwake(): Promise<void> {
   }
 }
 
-// ---------- HTTP ----------
-
 /** A sleeping Render service holds the first request while it starts (~1 min). */
 const REQUEST_TIMEOUT_MS = 75_000;
 /** Same rule as the firmware: commands older than this are ignored. */
@@ -329,7 +290,7 @@ async function sendReading(reason = ''): Promise<void> {
   const body = readingBody();
   if (await publishReading(body)) {
     logReading(body, 'MQTT', reason);
-    return; // commands arrive on the command topic
+    return;
   }
   let res: Response;
   try {
@@ -368,11 +329,9 @@ async function handleCommand(cmd: DeviceCommand): Promise<void> {
     return;
   }
   if (cmd.type === 'calibrateSoil') {
-    // Like the firmware: the current raw reading becomes the dry (0 %) / wet (100 %) point.
     const raw = readingBody().soilRaw;
     if (cmd.point === 'dry') sim.soilDryMv = raw;
     else sim.soilWetMv = raw;
-    // Report right away so the app confirms quickly.
     await sendReading(`calibrateSoil ${cmd.point} = ${raw} mV`);
     return;
   }
@@ -384,14 +343,14 @@ async function handleCommand(cmd: DeviceCommand): Promise<void> {
 function applyScenario(scenario: SimScenario): void {
   if (scenario === 'heatwave') {
     sim.hot = true;
-    sim.airTemp = Math.max(sim.airTemp, 35.5); // above the default 35 °C limit at once
+    sim.airTemp = Math.max(sim.airTemp, 35.5);
   } else if (scenario === 'drysoil') {
     sim.dry = true;
-    sim.soilMoisture = Math.min(sim.soilMoisture, 27); // below the default 30 % limit
+    sim.soilMoisture = Math.min(sim.soilMoisture, 27);
   } else {
     sim.hot = false;
     sim.dry = false;
-    sim.airTemp = Math.min(sim.airTemp, 27); // back to comfortable
+    sim.airTemp = Math.min(sim.airTemp, 27);
     sim.soilMoisture = Math.max(sim.soilMoisture, 60);
   }
 }
@@ -401,7 +360,6 @@ async function loop(): Promise<void> {
   if (opts.transport === 'mqtt' && opts.mqttUrl) {
     const client = startMqtt(opts.mqttUrl);
     mqtt = client;
-    // Give the first connection a moment so the first reading can use it.
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 10_000);
       client.once('connect', () => {
@@ -436,7 +394,6 @@ process.on('SIGINT', () => {
       ? 'stopped without an MQTT goodbye: the broker publishes the Last Will "offline"'
       : 'stopped (the backend marks the device offline after 3 missed readings)',
   );
-  // Destroy the socket instead of a clean DISCONNECT, like a power cut (Last Will).
   mqtt?.stream.destroy();
   process.exit(0);
 });

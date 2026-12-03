@@ -60,9 +60,34 @@ const PAIRS = [
   ['chart.soilMoisture', 'surface', GRAPHIC, 'soil line'],
   ['chart.lux', 'surface', GRAPHIC, 'light line'],
   ['accent', 'surfaceMuted', GRAPHIC, 'gauge / bar fill on its track'],
+  ['spark.airTemp.line', 'surface', GRAPHIC, 'Home card temperature sparkline'],
+  ['spark.humidity.line', 'surface', GRAPHIC, 'Home card humidity sparkline'],
+  ['spark.soilMoisture.line', 'surface', GRAPHIC, 'Home card soil sparkline'],
+  ['spark.lux.line', 'surface', GRAPHIC, 'Home card light sparkline'],
+  ['spark.critical.line', 'surface', GRAPHIC, 'Home card Critical sparkline'],
+  ['spark.airTemp.text', 'surface', TEXT, 'temperature delta "↑ 0.4"'],
+  ['spark.humidity.text', 'surface', TEXT, 'humidity delta'],
+  ['spark.soilMoisture.text', 'surface', TEXT, 'soil delta'],
+  ['spark.lux.text', 'surface', TEXT, 'light delta'],
+  ['spark.critical.text', 'surface', TEXT, 'Critical delta'],
+];
+
+/**
+ * Accepted below the minimum, on purpose: [theme, foreground, background, why].
+ * Reported as "skip", not counted as failures.
+ */
+const EXCEPTIONS = [
+  [
+    'light',
+    'spark.lux.line',
+    'surface',
+    'design-specified amber #E0A100; decorative trend line, the value and delta beside it carry the information',
+  ],
 ];
 
 const pick = (theme, key) => key.split('.').reduce((o, k) => o[k], theme);
+const isException = (themeName, fg, bg) =>
+  EXCEPTIONS.find(([t, f, b]) => t === themeName && f === fg && b === bg);
 
 let failures = 0;
 for (const [name, theme] of [
@@ -73,9 +98,12 @@ for (const [name, theme] of [
   for (const [fg, bg, min, what] of PAIRS) {
     const r = ratio(pick(theme, fg), pick(theme, bg));
     const ok = r >= min;
-    if (!ok) failures++;
+    const exception = ok ? undefined : isException(name, fg, bg);
+    if (!ok && !exception) failures++;
+    const mark = ok ? 'ok  ' : exception ? 'skip' : 'FAIL';
+    const note = exception ? ` (exception: ${exception[3]})` : '';
     console.log(
-      `  ${ok ? 'ok  ' : 'FAIL'} ${r.toFixed(2).padStart(5)}:1  (min ${min})  ${fg} on ${bg}: ${what}`,
+      `  ${mark} ${r.toFixed(2).padStart(5)}:1  (min ${min})  ${fg} on ${bg}: ${what}${note}`,
     );
   }
 }

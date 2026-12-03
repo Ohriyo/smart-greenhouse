@@ -19,8 +19,6 @@ interface ReadingsDeps {
 export function readingsRouter({ ingest, deviceApiKey, defaultDeviceId }: ReadingsDeps): Router {
   const router = Router();
 
-  // The ESP32 (or the simulator). 201 once stored; the response carries any
-  // commands queued for the device (e.g. soil calibration).
   router.post('/', requireKey('X-Device-Key', deviceApiKey, 'DEVICE_API_KEY'), async (req, res) => {
     const body = ReadingBodySchema.parse(req.body);
     const deviceId = body.deviceId ?? defaultDeviceId;
@@ -28,8 +26,6 @@ export function readingsRouter({ ingest, deviceApiKey, defaultDeviceId }: Readin
     res.status(201).json(result);
   });
 
-  // { device, reading }; both null before the first reading ever arrives. The reading
-  // is the newest one, stored or live-only (id null).
   router.get('/latest', async (req, res) => {
     const { deviceId } = DeviceQuerySchema.parse(req.query);
     const device = await resolveDevice(deviceId, defaultDeviceId);
@@ -39,7 +35,6 @@ export function readingsRouter({ ingest, deviceApiKey, defaultDeviceId }: Readin
     });
   });
 
-  // Time-ordered history of all sensors (?range=1h|24h|7d|30d, default 24h).
   router.get('/', async (req, res) => {
     const { deviceId, range } = SeriesQuerySchema.parse(req.query);
     const device = await resolveDevice(deviceId, defaultDeviceId);

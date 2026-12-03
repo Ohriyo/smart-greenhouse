@@ -37,9 +37,7 @@ if (testUrl) {
   }
 }
 
-// Set everything the app reads, so backend/.env can never leak into a test run
-// (loadEnvFile never overrides a variable that is already set).
-const placeholderUrl = 'postgresql://skipped:skipped@127.0.0.1:1/skipped_test'; // never connected
+const placeholderUrl = 'postgresql://skipped:skipped@127.0.0.1:1/skipped_test';
 Object.assign(process.env, {
   NODE_ENV: 'test',
   DATABASE_URL: testUrl ?? placeholderUrl,

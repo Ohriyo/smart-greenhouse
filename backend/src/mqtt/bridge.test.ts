@@ -1,4 +1,3 @@
-// Database-backed: needs TEST_DATABASE_URL (backend/.env.test). First import = test env.
 import {
   dbSkip,
   migrateTestDb,
@@ -95,7 +94,6 @@ describe('MQTT ingest on PostgreSQL', { skip: dbSkip }, () => {
     assert.equal(body.device.online, true);
     assert.equal(body.device.transport, 'mqtt');
 
-    // The ESP32's HTTPS fallback: same pipeline, transport switches.
     assert.equal((await postReading(t.base, reading({ temperature: 28 }))).status, 201);
     await t.settle();
     assert.equal((await latest()).device?.transport, 'https');
@@ -105,7 +103,7 @@ describe('MQTT ingest on PostgreSQL', { skip: dbSkip }, () => {
     send('greenhouse/gh-01/telemetry', 'not json');
     send('greenhouse/gh-01/telemetry', reading({ humidity: 140 }));
     send('greenhouse/gh-01/telemetry', reading({ deviceId: 'gh-02' }));
-    send('greenhouse/gh-01/command', reading()); // never subscribed; ignored anyway
+    send('greenhouse/gh-01/command', reading());
     await t.settle();
     assert.equal(await prisma.reading.count(), 0);
   });
@@ -165,7 +163,7 @@ describe('MQTT ingest on PostgreSQL', { skip: dbSkip }, () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.equal((await postReading(t.base, reading({ intervalSec: 1 }))).status, 201);
     await t.settle();
-    await new Promise((resolve) => setTimeout(resolve, 1200)); // past interval + grace
+    await new Promise((resolve) => setTimeout(resolve, 1200));
     assert.equal((await latest()).device?.online, true);
     assert.equal(await prisma.alert.count({ where: { type: 'offline' } }), 0);
   });
@@ -180,7 +178,7 @@ describe('MQTT ingest on PostgreSQL', { skip: dbSkip }, () => {
     send('greenhouse/gh-01/telemetry', reading({ intervalSec: 1 }));
     await t.settle();
     send('greenhouse/gh-01/status', 'offline');
-    await new Promise((resolve) => setTimeout(resolve, 1200)); // past interval + grace
+    await new Promise((resolve) => setTimeout(resolve, 1200));
     assert.equal((await latest()).device?.online, true, 'still waiting for the minimum');
     await waitFor(async () => (await latest()).device?.online === false);
   });
@@ -192,7 +190,7 @@ describe('MQTT ingest on PostgreSQL', { skip: dbSkip }, () => {
     send('greenhouse/gh-02/status', 'online', true);
     await new Promise((resolve) => setTimeout(resolve, 1200));
     assert.equal((await latest()).device?.online, true);
-    assert.equal(await prisma.device.count(), 1); // no device created from a retained message
+    assert.equal(await prisma.device.count(), 1);
   });
 
   it('/health reports the broker connection', async () => {

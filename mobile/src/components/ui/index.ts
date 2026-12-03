@@ -16,7 +16,7 @@ export { HeatmapGrid, type HeatmapRow } from './HeatmapGrid';
 export { Icon, type IconName } from './Icon';
 export { IconTile } from './IconTile';
 export { ListRow } from './ListRow';
-export { MiniSparkline } from './MiniSparkline';
+export { PulseSparkline, SPARK_SLOTS, type PulseStatus } from './PulseSparkline';
 export { MinMaxInput } from './MinMaxInput';
 export { RadialGauge } from './RadialGauge';
 export { Screen } from './Screen';

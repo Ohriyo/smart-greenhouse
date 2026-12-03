@@ -2,7 +2,6 @@ import { prisma } from '../db.js';
 import type { NotificationSettings, PushToken } from '../generated/prisma/client.js';
 import type { NotificationSettingsBody } from '../domain/schemas.js';
 
-// Single-user app: one settings row (id 1), created with defaults on first use.
 const SETTINGS_ID = 1;
 
 export function getNotificationSettings(): Promise<NotificationSettings> {

@@ -24,11 +24,11 @@ describe('normalizePhMobile (Semaphore wants 09XXXXXXXXX)', () => {
     for (const input of [
       '',
       'abc',
-      '0817 123 4567', // not a 09 mobile prefix
-      '0917123456', // 10 digits
-      '091712345678', // 12 digits
-      '+6309171234567', // +63 followed by the local 0
-      '+1 415 555 0100', // not Philippine
+      '0817 123 4567',
+      '0917123456',
+      '091712345678',
+      '+6309171234567',
+      '+1 415 555 0100',
       '0917-123-456x',
     ]) {
       assert.equal(normalizePhMobile(input), null, JSON.stringify(input));

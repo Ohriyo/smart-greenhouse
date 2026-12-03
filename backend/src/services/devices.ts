@@ -175,11 +175,10 @@ export async function markStaleDevicesOffline(
   const flipped: Device[] = [];
   for (const d of online) {
     const heardSince = d.transport === 'mqtt' ? listeningSince.mqtt : listeningSince.https;
-    if (!heardSince) continue; // broker connection down: can't tell
+    if (!heardSince) continue;
     const since = Math.max(d.lastSeen?.getTime() ?? 0, heardSince.getTime());
     const silentMs = now.getTime() - since;
     if (silentMs <= offlineAfterMs(d, fallbackSec)) continue;
-    // Conditional update: skip if a message arrived meanwhile (lastSeen changed).
     const { count } = await prisma.device.updateMany({
       where: { id: d.id, online: true, lastSeen: d.lastSeen },
       data: { online: false },

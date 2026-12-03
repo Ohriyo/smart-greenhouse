@@ -100,7 +100,7 @@ export async function checkTextbeeAccount(opts: Options): Promise<TextbeeCheck> 
       try {
         body = JSON.parse(raw) as unknown;
       } catch {
-        /* not JSON: handled by the callers */
+        body = null;
       }
       return { status: res.status, body, raw };
     } finally {
@@ -108,7 +108,6 @@ export async function checkTextbeeAccount(opts: Options): Promise<TextbeeCheck> 
     }
   }
 
-  // 1. The key.
   try {
     const res = await get('/gateway/stats');
     const stats = StatsSchema.safeParse(res.body);
@@ -131,7 +130,6 @@ export async function checkTextbeeAccount(opts: Options): Promise<TextbeeCheck> 
     return done();
   }
 
-  // 2. The phone.
   let devices: Device[];
   try {
     const res = await get('/gateway/devices');

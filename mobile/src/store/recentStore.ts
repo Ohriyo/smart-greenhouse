@@ -21,7 +21,7 @@ interface RecentState {
   points: Record<string, readonly RecentPoint[]>;
   /** Merge a batch (REST /recent or the cached copy of it). */
   seed: (deviceId: string, readings: readonly Reading[]) => void;
-  /** Append one live reading (socket telemetry). */
+  /** Append one live reading (socket telemetry or the 10 s poll; duplicates are merged). */
   append: (reading: Reading) => void;
   clear: () => void;
 }

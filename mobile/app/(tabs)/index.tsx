@@ -33,7 +33,6 @@ export default function HomeScreen() {
   const devicesQuery = useDevicesQuery();
   // Single-greenhouse app: the first device (sorted by id).
   const deviceId = useLiveStore((s) => s.deviceIds[0]);
-  const deviceName = useLiveStore((s) => (deviceId ? s.devices[deviceId]?.name : undefined));
   const deviceOnline = useDeviceOnline(deviceId);
   // A boolean, not the reading itself: this screen must not re-render on every telemetry
   // message (the cards that show values subscribe to them on their own).
@@ -118,11 +117,11 @@ export default function HomeScreen() {
     return <HomeSkeleton />;
   }
 
-  if (!hasReading && latestQuery.isPending) return <HomeSkeleton title={deviceName} />;
+  if (!hasReading && latestQuery.isPending) return <HomeSkeleton />;
   if (!hasReading && latestQuery.isError) {
     return (
       <Screen
-        title={deviceName ?? 'Greenhouse'}
+        title="ETanim"
         subtitle="My greenhouse"
         refreshControl={refreshControl}
       >
@@ -138,11 +137,11 @@ export default function HomeScreen() {
 
   return (
     <Screen
-      title={deviceName ?? 'Greenhouse'}
+      title="ETanim"
       header={
         <HomeHeader
           deviceId={deviceId}
-          deviceName={deviceName ?? deviceId}
+          deviceName="ETanim"
           connection={connection}
           deviceOnline={deviceOnline}
           onRefresh={refresh}
@@ -162,15 +161,15 @@ export default function HomeScreen() {
 }
 
 /** Skeleton in the shape of the real screen (status card, 2×2 cards, a chart). */
-function HomeSkeleton({ title }: { title?: string }) {
+function HomeSkeleton() {
   const theme = useTheme();
   return (
     <Screen
-      title={title ?? 'Greenhouse'}
+      title="ETanim"
       header={
         <View style={styles.headerSkeleton}>
           <Eyebrow>My greenhouse</Eyebrow>
-          <Text variant="title">{title ?? 'Loading…'}</Text>
+          <Text variant="title">ETanim</Text>
         </View>
       }
     >

@@ -88,7 +88,7 @@ export default function TabLayout() {
         tabBarHideOnKeyboard: true,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: HomeIcon }} />
+      <Tabs.Screen name="index" options={{ title: 'Dashboard', tabBarIcon: HomeIcon }} />
       <Tabs.Screen name="history" options={{ title: 'History', tabBarIcon: HistoryIcon }} />
       <Tabs.Screen
         name="alerts"

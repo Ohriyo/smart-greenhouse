@@ -213,6 +213,7 @@ export default function AlertsScreen() {
         renderSectionHeader={renderSectionHeader}
         ItemSeparatorComponent={separator}
         stickySectionHeadersEnabled={false}
+        style={styles.list}
         contentContainerStyle={[horizontal, styles.listContent]}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
@@ -301,7 +302,8 @@ export default function AlertsScreen() {
 }
 
 const styles = StyleSheet.create({
-  filterScroll: { flexGrow: 0, marginBottom: 4 },
+  filterScroll: { flexGrow: 0, flexShrink: 0, marginBottom: 4 },
+  list: { flex: 1 },
   filters: { gap: 8, paddingVertical: 4 },
   listContent: { paddingBottom: 32, flexGrow: 1 },
   sectionHeader: {
